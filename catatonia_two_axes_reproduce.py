@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-catatonia_two_axes_reproduce.py  (v3.1, Journal of Mathematical Biology version)
+catatonia_two_axes_reproduce.py  (v3.3)
 
 Self-contained reproduction, figure and self-check script for
 
@@ -9,30 +9,44 @@ Self-contained reproduction, figure and self-check script for
     electroconvulsive therapy
     Hiroki Saito
 
-Every numerical value printed in the journal manuscript is recomputed here and
-checked against the value as printed (84 checks).  The script also carries the
+Every numerical value printed in the manuscript is recomputed here and
+checked against the value as printed (103 checks).  The script also carries the
 secondary analysis of published aggregate data, draws the five figures and
 writes their source data.  It has no inputs.
 
 Version history
 ---------------
 v1  preprint version (PsyArXiv d6knq): computations, figures, source data,
-    and the preprint text with its journal-compliance audit.
+    and the preprint text with its formatting audit.
 v2  section 13 added (run_review_additions): the initial-condition example of
     Remark 2, the passage-time constant of Proposition 8(ii), and the exact
     two-stage inversion of Proposition 9 with its sensitivity, each self-checked.
 v3  the preprint text, its audit and the docx renderer were removed; the
-    journal manuscript is maintained separately as
-    manuscript/catatonia_two_axes_JMB.docx.  Computations, figures and checks
-    are unchanged from v2.
+    manuscript is maintained separately and is not kept with the code.
+    Computations, figures and checks are unchanged from v2.
 v3.1 two transcription errors in the published aggregate data (run_published_data)
     corrected against Bot et al. (2026): Lee 2000 remission 67 per cent, not 0
     (Table 1), and Thamizh 2016 C2 BFCRS after treatment 0, not 10 (Table 2).
     The depth-on-dose statistics change (slope -0.04, P = 0.77; rho = -0.06,
     P = 0.79); the case-level window and its binomial P are unchanged.
+v3.2 wording and packaging only.  References to a particular journal were
+    removed from the documentation, the separate figure-format script was
+    folded into this file as the --print-figures option, and the label of the
+    propagation-boundary check now states the value as the
+    manuscript prints it (0.09000 to five decimals), because the seventh
+    decimal of that bisected boundary depends on the solver version.  No
+    computation, figure, tolerance or check outcome changes from v3.1.
+    Section 15 added (run_withdrawal): the withdrawal criterion of
+    Corollary 1, with nine further self-checks (93 in all).
+v3.3 Section 16 added (run_coupling_identification): the predecessor contrast
+    of Corollary 2 in Sect. 9, that is the matched-state velocity increments,
+    the lower bound on the coupling change against bounded threshold and
+    direct-input effects, and the three-state inversion, with ten further
+    self-checks (103 in all).  No earlier computation, figure, tolerance or
+    check outcome changes.
 
-Model (Saito 2026a, Research Square rs-10620384)
-------------------------------------------------
+Model (Saito 2026c in the manuscript's reference list; Research Square rs-10620384)
+----------------------------------------------------------------------------------
     g(r,Q) = r (1 - r) (r - a(Q))
     dr0/dt = g(r0,Q) + u(t)
     drk/dt = g(rk,Q) + kappa_k (r_{k-1} - r_k),      k = 1..3
@@ -46,12 +60,14 @@ Usage
     python3 catatonia_two_axes_reproduce.py --quick        # reduced sample sizes
     python3 catatonia_two_axes_reproduce.py --no-figures   # values and self-check only
     python3 catatonia_two_axes_reproduce.py --figures-only # redraw from two_axes_results.json
-    python3 make_jmb_figures.py                            # journal figure formats
+    python3 catatonia_two_axes_reproduce.py --print-figures
+                                # print formats (EPS, TIFF, PNG) from two_axes_results.json
+    python3 catatonia_two_axes_reproduce.py --print-figures --width-mm 84 --formats tiff
 
 Outputs
 -------
-    Fig1.png ... Fig5.png                    the five figures (300 dpi; see make_jmb_figures.py)
-    two_axes_source_data.xlsx                one sheet per panel (Online Resource 2)
+    Fig1.png ... Fig5.png                    the five figures (300 dpi; see --print-figures)
+    two_axes_source_data.xlsx                one sheet per panel (supplementary source data)
     two_axes_results.json                    every computed quantity
 
 Requires numpy and scipy.  Matplotlib and openpyxl are needed for the figures and
@@ -722,10 +738,85 @@ def collapse_final(kappa, a, T=1e5):
 
 
 # ----------------------------------------------------------------------------
-# 13. Checks added for the Journal of Mathematical Biology version (v2)
+# 13. Checks added in v2
 #     Theorem 3 initial condition, Proposition 8(ii) passage time, and the
 #     exact two-stage inversion of Proposition 9 with its conditioning.
 # ----------------------------------------------------------------------------
+def run_withdrawal():
+    """Corollary 1 (withdrawal criterion).  An arrested stage x with its
+    predecessor at 1 and a frozen threshold a obeys
+        dx/dt = (1 - x) (x^2 - a x + kappa(t)).
+    From the low rest point x- of kappa_off < a^2/4 the coupling is held at
+    kappa_on > a^2/4 for a time T and then returned to kappa_off.  The stage
+    keeps its gain if and only if T exceeds the time T* taken to reach the
+    unstable rest point x+ of kappa_off."""
+    from scipy.integrate import quad
+    a, k_off, k_on = A0, 0.05, 0.13
+    D = math.sqrt(a * a - 4.0 * k_off)
+    x_minus, x_plus = 0.5 * (a - D), 0.5 * (a + D)
+    T_star, _ = quad(lambda x: 1.0 / ((1.0 - x) * (x * x - a * x + k_on)),
+                     x_minus, x_plus, epsabs=1e-13, epsrel=1e-13)
+    field = lambda k: (lambda t, x: (1.0 - x) * (x * x - a * x + k))
+    out = dict(a=a, kappa_off=k_off, kappa_on=k_on, fold=a * a / 4.0,
+               x_minus=x_minus, x_plus=x_plus, T_star=float(T_star))
+    for T in (8.0, 12.0):
+        on = solve_ivp(field(k_on), (0.0, T), [x_minus], rtol=1e-11, atol=1e-13)
+        xT = float(on.y[0, -1])
+        off = solve_ivp(field(k_off), (0.0, 5.0e3), [xT], rtol=1e-10, atol=1e-12)
+        out["x_at_T%g" % T] = xT
+        out["x_final_T%g" % T] = float(off.y[0, -1])
+    # threshold fall that would match the initial velocity increment of the
+    # coupling increase at x = x-:  delta_a = (k_on - k_off) / x-
+    out["delta_a_to_match_initial_velocity"] = (k_on - k_off) / x_minus
+    print("      T* = %.4f; T = 8: x = %.4f -> %.4f; T = 12: x = %.4f -> %.4f"
+          % (T_star, out["x_at_T8"], out["x_final_T8"], out["x_at_T12"], out["x_final_T12"]))
+    return out
+
+
+
+def run_coupling_identification():
+    """Evaluate intervention increments by subtracting the baseline vector field."""
+    baseline_a = 0.60
+    baseline_coupling = 0.05
+    coupling_increase = 0.08
+    threshold_drop = 0.10
+    direct_input = 0.010
+    x = 0.10
+    s_low, s_high = 0.50, 1.00
+
+    def increment(stage, predecessor, coupling_change, threshold_change, drive):
+        baseline = (stage * (1 - stage) * (stage - baseline_a)
+                    + baseline_coupling * (predecessor - stage))
+        treated = (stage * (1 - stage) * (stage - (baseline_a - threshold_change))
+                   + (baseline_coupling + coupling_change) * (predecessor - stage)
+                   + drive)
+        return treated - baseline
+
+    low = increment(x, s_low, coupling_increase, threshold_drop, direct_input)
+    high = increment(x, s_high, coupling_increase, threshold_drop, direct_input)
+    span = s_high - s_low
+    contrast = high - low
+    threshold_difference_bound = 0.10
+    input_difference_bound = 0.002
+    rival_bound = threshold_difference_bound * x * (1 - x) + input_difference_bound
+    lower_bound = (contrast - rival_bound) / span
+    saturating_drive = low - lower_bound * (s_low - x)
+    sharp_low = increment(x, s_low, lower_bound, 0.0, saturating_drive)
+    sharp_high = increment(x, s_high, lower_bound, threshold_difference_bound,
+                           saturating_drive + input_difference_bound)
+
+    x_third, s_third = 0.25, 0.75
+    third = increment(x_third, s_third, coupling_increase, threshold_drop, direct_input)
+    design = [[s_low - x, x * (1 - x), 1],
+              [s_high - x, x * (1 - x), 1],
+              [s_third - x_third, x_third * (1 - x_third), 1]]
+    recovered = np.linalg.solve(design, [low, high, third])
+    return dict(low=low, high=high, contrast=contrast, exact_coupling=contrast / span,
+                rival_bound=rival_bound, lower_bound=lower_bound, third=third,
+                recovered_parameters=recovered.tolist(),
+                sharp_bound_error=max(abs(sharp_low - low), abs(sharp_high - high)))
+
+
 def run_review_additions():
     out = {}
     # (a) Theorem 3 / Remark 2: at subcritical coupling a stage started above
@@ -1618,7 +1709,7 @@ def self_check(R):
     check("Prop 9: sensitivity of kappa to +1% in r1 (printed -9.7%)", 100 * A["two_stage_sens_r1_1pct_kappa"], -9.7, 0.1)
     check("Prop 9: first-stage kappa for +1% in r1 (printed 0.8%)", 100 * A["first_stage_sens_r1_1pct_kappa"], 0.8, 0.05)
     check("kappa_c at depleted evidence (a0^2/4)", R["branch"]["kappa_c_a0"], 0.090, 1e-12)
-    check("propagation boundary, printed 0.0900005", R["branch"]["propagation_boundary_a0"], 0.090, 2e-5)
+    check("propagation boundary, printed 0.09000 to five decimals", R["branch"]["propagation_boundary_a0"], 0.090, 2e-5)
     check("closed-form error r2 (printed 2.0%)", 100 * R["branch"]["closed_form_rel_error_r2"], 2.0, 0.15)
     check("closed-form error r3 (printed 4.0%)", 100 * R["branch"]["closed_form_rel_error_r3"], 4.0, 0.3)
     check("analytic residual stage 2 (printed -1.396e-6)", R["branch"]["analytic_residual_stage2"], -1.396e-6, 5e-9)
@@ -1715,6 +1806,27 @@ def self_check(R):
         check("median partial share (printed 20 per cent)", 100 * P["partial_share_median"], 20.0, 0.5)
         check("lowest partial share (printed 8)", 100 * P["partial_share_lo"], 8.0, 0.5)
         check("highest partial share (printed 68)", 100 * P["partial_share_hi"], 68.0, 0.5)
+    Wd = R["withdrawal"]
+    check("Cor 1: fold at a=0.60 (printed 0.09)", Wd["fold"], 0.09, 1e-12)
+    check("Cor 1: low rest point off treatment (printed 0.10)", Wd["x_minus"], 0.10, 1e-9)
+    check("Cor 1: unstable rest point off treatment (printed 0.50)", Wd["x_plus"], 0.50, 1e-9)
+    check("Cor 1: critical duration T* (printed 11.48)", Wd["T_star"], 11.48, 5e-3)
+    check("Cor 1: state at withdrawal, T=8 (printed 0.383)", Wd["x_at_T8"], 0.383, 5e-4)
+    check("Cor 1: after withdrawal at T=8 returns (printed 0.10)", Wd["x_final_T8"], 0.10, 1e-6)
+    check("Cor 1: state at withdrawal, T=12 (printed 0.521)", Wd["x_at_T12"], 0.521, 5e-4)
+    check("Cor 1: after withdrawal at T=12 recovers (printed 1)", Wd["x_final_T12"], 1.0, 1e-6)
+    check("Cor 1: threshold fall to match initial velocity (printed 0.80)", Wd["delta_a_to_match_initial_velocity"], 0.80, 1e-9)
+    C = R["coupling_identification"]
+    check("Sect. 9: low-predecessor velocity increment", C["low"], 0.051, 1e-12)
+    check("Sect. 9: high-predecessor velocity increment", C["high"], 0.091, 1e-12)
+    check("Sect. 9: matched contrast recovers coupling", C["exact_coupling"], 0.08, 1e-12)
+    check("Sect. 9: maximum rival contrast", C["rival_bound"], 0.011, 1e-12)
+    check("Sect. 9: robust coupling lower bound", C["lower_bound"], 0.058, 1e-12)
+    check("Sect. 9: bound attained at both matched states", C["sharp_bound_error"], 0, 1e-12)
+    check("Sect. 9: third-state velocity increment", C["third"], 0.06875, 1e-12)
+    for parameter, got, expected in zip(("coupling", "threshold drop", "direct input"),
+                                        C["recovered_parameters"], (0.08, 0.10, 0.010)):
+        check(f"Sect. 9: three-state inversion of {parameter}", got, expected, 1e-12)
     n_ok = sum(c["ok"] for c in CHECKS)
     print(f"\n{n_ok}/{len(CHECKS)} checks passed")
     return n_ok == len(CHECKS)
@@ -1722,12 +1834,87 @@ def self_check(R):
 
 
 # ============================================================================
-#  PART V.  Entry point
+#  PART V.  Print formats and entry point
+# ============================================================================
+
 # ----------------------------------------------------------------------------
-# v3: the preprint manuscript text, its journal-compliance audit and the docx
-# renderer that earlier versions carried here were removed.  The journal
-# manuscript is maintained as manuscript/catatonia_two_axes_JMB.docx in the
-# repository; this script reproduces its numbers, figures and source data only.
+#  Print formats (--print-figures)
+# ----------------------------------------------------------------------------
+def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
+                        formats=("eps", "tiff", "png")):
+    """Redraw Fig1 ... Fig5 in print formats (EPS with embedded fonts, TIFF, PNG).
+
+    The figure functions above are reused unchanged.  Only the figure size, the
+    lettering and the output format are set here: each figure is drawn at its
+    final printed width so that the lettering is 8-9 pt on the page, in a
+    Helvetica/Arial-compatible sans serif (Liberation Sans by default, embedded
+    in the EPS as a Type 42 font).  Panel labels are lower case.  Width,
+    resolution, font and formats are options, so the same code serves whatever
+    a publisher asks for.
+    """
+    import matplotlib.figure, matplotlib.ticker as mticker
+    native_w = 9.6                                   # inches, as in fig1 ... fig5
+    scale = (width_mm / 25.4) / native_w             # final / native
+    plt.rcParams.update({
+        "font.family": font, "mathtext.fontset": "custom",
+        "mathtext.rm": font, "mathtext.it": font + ":italic",
+        "mathtext.bf": font + ":bold",
+        "font.size": 8.5, "axes.labelsize": 8.5, "axes.titlesize": 8.5,
+        "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 8,
+        "lines.linewidth": 1.2, "axes.linewidth": 0.6,
+        "savefig.dpi": dpi, "figure.dpi": 150,
+        "ps.fonttype": 42, "pdf.fonttype": 42,
+    })
+
+    _figure = plt.figure
+    def figure(*a, **k):
+        if "figsize" in k:
+            w, h = k["figsize"]; k["figsize"] = (w * scale, h * scale)
+        return _figure(*a, **k)
+    plt.figure = figure
+
+    def _panel_label(ax, s, dx=-0.16, dy=1.06):
+        ax.text(dx, dy, s.lower(), transform=ax.transAxes, fontsize=10,
+                fontweight="bold", va="top", ha="left")
+    _saved_label = globals()["panel_label"]
+    globals()["panel_label"] = _panel_label
+
+    # On log axes the minor tick labels (2x10^0, 3x10^0, ...) collide at the
+    # reduced printed width; keep the major labels only.
+    _savefig = matplotlib.figure.Figure.savefig
+    def savefig(self, *a, **k):
+        for ax in self.axes:
+            for axis, sc in ((ax.xaxis, ax.get_xscale()), (ax.yaxis, ax.get_yscale())):
+                if sc == "log":
+                    lo, hi = axis.get_view_interval()
+                    ticks = [t for t in (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5,
+                                         1, 2, 5, 10, 20, 50, 100, 200, 500, 1000)
+                             if lo <= t <= hi]
+                    if 2 <= len(ticks) <= 7:
+                        axis.set_major_locator(mticker.FixedLocator(ticks))
+                        axis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{v:g}"))
+                    axis.set_minor_formatter(mticker.NullFormatter())
+        return _savefig(self, *a, **k)
+    matplotlib.figure.Figure.savefig = savefig
+
+    try:
+        for k, fn in enumerate((fig1, fig2, fig3, fig4, fig5), 1):
+            for ext in formats:
+                fn(R, path=f"Fig{k}.{ext}")
+                plt.close("all")
+            print("wrote", ", ".join(f"Fig{k}.{e}" for e in formats))
+    finally:
+        plt.figure = _figure
+        globals()["panel_label"] = _saved_label
+        matplotlib.figure.Figure.savefig = _savefig
+    print(f"width {width_mm} mm (scale {scale:.2f} of the native 9.6 in); lettering 8-8.5 pt")
+
+
+# ----------------------------------------------------------------------------
+# v3: the preprint manuscript text, its formatting audit and the docx
+# renderer that earlier versions carried here were removed.  The manuscript is
+# maintained separately; this script reproduces its numbers, figures and
+# source data only.
 # ----------------------------------------------------------------------------
 
 def main():
@@ -1739,11 +1926,27 @@ def main():
                     help="skip the figures and the source-data workbook")
     ap.add_argument("--figures-only", action="store_true",
                     help="redraw the figures from an existing two_axes_results.json")
+    ap.add_argument("--print-figures", action="store_true",
+                    help="write Fig1-Fig5 in print formats from an existing two_axes_results.json")
+    ap.add_argument("--width-mm", type=float, default=174.0,
+                    help="printed width for --print-figures (default 174)")
+    ap.add_argument("--dpi", type=int, default=600,
+                    help="raster resolution for --print-figures (default 600)")
+    ap.add_argument("--font", default="Liberation Sans",
+                    help="lettering for --print-figures (default Liberation Sans)")
+    ap.add_argument("--formats", default="eps,tiff,png",
+                    help="comma-separated formats for --print-figures (default eps,tiff,png)")
     # parse_known_args so that the script also runs when pasted into a notebook
     # cell (Jupyter/Colab pass kernel arguments such as -f ... in sys.argv).
     args, _ = ap.parse_known_args()
     q = args.quick
     t0 = time.time()
+    if args.print_figures:
+        with open("two_axes_results.json") as fh:
+            R = json.load(fh)
+        fmts = [f.strip() for f in args.formats.split(",") if f.strip()]
+        write_print_figures(R, args.width_mm, args.dpi, args.font, fmts)
+        return 0
     if args.figures_only:
         with open("two_axes_results.json") as fh:
             R = json.load(fh)
@@ -1778,13 +1981,18 @@ def main():
     R["noise_curves"] = run_noise_curves(quick=q)
     print("=== 11. scope of confinement (Sect. 3.2-3.3) ==="); R["scope"] = run_scope()
     print("=== 12. collapse criterion (Proposition 6) ==="); R["collapse"] = run_collapse()
-    print("=== 13. journal-version additions (Remark 2, Prop. 8(ii), Prop. 9) ==="); R["review_additions"] = run_review_additions()
+    print("=== 13. v2 additions (Remark 2, Prop. 8(ii), Prop. 9) ==="); R["review_additions"] = run_review_additions()
     print("=== 14. published aggregate data (Sect. 11.2, Fig. 5) ===")
     R["published"] = run_published_data(); P = R["published"]
     print("      %d studies, depth %.2f to %.2f, uncorrelated with dose (P = %.2f)"
           % (P["k_studies"], P["depth_lo"], P["depth_hi"], P["depth_p"]))
     print("      %d individual patients, %d in the 35-65 per cent window, binomial P = %.3f"
           % (P["n_cases"], P["n_in_window"], P["p_binomial"]))
+
+    print("=== 15. withdrawal criterion (Corollary 1, Sect. 9) ===")
+    R["withdrawal"] = run_withdrawal()
+    print("=== 16. matched-state coupling identification (Sect. 9) ===")
+    R["coupling_identification"] = run_coupling_identification()
 
     ok = self_check(R)
 
