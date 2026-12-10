@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.4.1 — 2026-12-03
+- Intermittent coupling (run_modulation, Supplementary Fig. S2). The self-check now asserts the counts the script obtains: of the 42 schedules, one (duty fraction 0.70, elevated coupling 1.2 kappa_c) has a duty-weighted mean equal to kappa_c, where the averaged criterion does not decide the outcome; the other 41 all follow the criterion, and the boundary schedule escapes. The earlier check accepted any count of 40 or more and so could not detect a disagreement with the text. The boundary schedule is drawn as an open circle and flagged in the FigS2a sheet (column mean_equals_kappa_c).
+- Source data: FigS2c_inset writes every value as a number.
+- Labels in the printed output refer to the Supplementary Notes by title, since the notes are no longer numbered.
+- Reference numbers in comments and in one check name follow the manuscript (model paper ref. 11, meta-analysis ref. 15); a source no longer used by the script is dropped from the comment of section 13.
+- 120 self-checks in all (one replaced by four). No other computation, tolerance or outcome changes.
+
+## v3.4.0 — 2026-12-03
+- Added a figure of the withdrawal criterion of Corollary 1 (run_withdrawal_curves, fig4), drawn at consolidated evidence: a = 0.15, untreated coupling 0.003125 (below a1^2/4 = 0.005625, so the stage is arrested for good off treatment), raised coupling 0.008125. Rest points 0.025 and 0.125; T* = 33.99; withdrawal at T = 25 finds the stage at 0.095 and it returns to 0.025; withdrawal at T = 45 finds it at 0.224 and it converges to 1. Panel b, the state long after withdrawal against T at raised values 0.007, 0.008125 and 0.011, switching at T* = 54.42, 33.99 and 17.67; panel c, T* against the raised value, diverging at a1^2/4. Source-data sheets Fig4a, Fig4b, Fig4b_Tstar and Fig4c. Ten self-checks. The example of Corollary 1 at a = 0.60 (run_withdrawal, T* = 11.48) is unchanged.
+- Fig. 1a now shows the feedback through the evidence coordinate (accrues only while every capacity is online; lowers every threshold). The boundary printed in Fig. 1d is rounded to five decimals, as in the text.
+- Secondary analysis of published aggregate data (run_published_data, Fig. 3). The ordinate of Fig. 3a is named the reported remission-to-response ratio. Added: the 95% confidence interval of the slope on log dose (-0.32 to 0.24; -0.22 to +0.17 per doubling of dose), the regression repeated leaving out each study in turn (P from 0.30 to 0.97), and the regression of response rate in all 31 rows with n >= 10 that report it (P = 0.85); seven self-checks. Removed: the share of partial remissions taken from a second review, with its three checks. The binomial P is no longer printed in Fig. 3b.
+- Source data: sheet Fig2b_markers added (the two couplings marked in Fig. 2b).
+- Figures renumbered to follow the manuscript. Fig. 3 is the published aggregate data (formerly Fig. 5) and Fig. 4 the withdrawal criterion; the former Figs. 3 and 4 are Supplementary Figs. S1 and S2. Output files are Fig1 to Fig4, FigS1 and FigS2, and the source-data sheets are renamed in the same way. Section labels in the printed output follow the Supplementary Notes of the manuscript.
+- 117 self-checks in all. No other computation, tolerance or check outcome changes.
+
 ## v3.3.0 — 2026-11-26
 - Added section 16 (run_coupling_identification): the predecessor contrast of Corollary 2 (Sect. 9). At x = 0.10 with predecessor levels 0.50 and 1.00, a coupling increase of 0.08, a threshold drop of 0.10 and a direct input of 0.010 give velocity increments 0.051 and 0.091; their contrast recovers the coupling increase 0.08; with bounds 0.10 and 0.002 on the between-condition differences the rival contrast is at most 0.011 and the lower bound on the coupling change is 0.058, attained; a third state (0.25, 0.75) with increment 0.06875 recovers all three effects. Ten self-checks added (103 in all). Results are written to the key "coupling_identification" of two_axes_results.json.
 - Includes everything listed under v3.2.0 below, which was not released separately.

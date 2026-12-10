@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-catatonia_two_axes_reproduce.py  (v3.3)
+catatonia_two_axes_reproduce.py  (v3.4.1)
 
 Self-contained reproduction, figure and self-check script for
 
@@ -10,8 +10,8 @@ Self-contained reproduction, figure and self-check script for
     Hiroki Saito
 
 Every numerical value printed in the manuscript is recomputed here and
-checked against the value as printed (103 checks).  The script also carries the
-secondary analysis of published aggregate data, draws the five figures and
+checked against the value as printed (120 checks).  The script also carries the
+secondary analysis of published aggregate data, draws the four figures and two supplementary figures and
 writes their source data.  It has no inputs.
 
 Version history
@@ -39,11 +39,28 @@ v3.2 wording and packaging only.  References to a particular journal were
     Section 15 added (run_withdrawal): the withdrawal criterion of
     Corollary 1, with nine further self-checks (93 in all).
 v3.3 Section 16 added (run_coupling_identification): the predecessor contrast
-    of Corollary 2 in Sect. 9, that is the matched-state velocity increments,
+    of Corollary 2, that is the matched-state velocity increments,
     the lower bound on the coupling change against bounded threshold and
     direct-input effects, and the three-state inversion, with ten further
     self-checks (103 in all).  No earlier computation, figure, tolerance or
     check outcome changes.
+v3.4 A figure of the withdrawal criterion of Corollary 1 added
+    (run_withdrawal_curves, fig4): trajectories, the outcome against the
+    duration of the raised coupling, and the critical duration against the
+    raised value, with its source data and ten further self-checks.  Figures renumbered to follow the manuscript: Fig. 3 is the published
+    data (formerly Fig. 5), Fig. 4 the withdrawal criterion, and the former
+    Figs. 3 and 4 are Supplementary Figs. S1 and S2 (files FigS1, FigS2; sheets
+    FigS1a ... FigS2d).  The withdrawal figure is drawn at consolidated
+    evidence (a = a1 = 0.15, kappa_off = 0.003125, kappa_on = 0.008125,
+    T* = 33.99), where the stage is arrested for good off treatment; the
+    example of Corollary 1 at a = 0.60 (run_withdrawal) is unchanged.  Fig. 1a
+    now shows the feedback through the evidence coordinate.  In the secondary
+    analysis of published data the ordinate of Fig. 3a is named the reported
+    remission-to-response ratio, a confidence interval for the slope, a
+    leave-one-out repetition and the regression of response rate in all rows
+    reporting it were added, and the share of partial remissions taken from a
+    second review was removed with its three checks.  117 checks in all at v3.4.  No
+    other computation, tolerance or check outcome changes.
 
 Model (Saito 2026c in the manuscript's reference list; Research Square rs-10620384)
 ----------------------------------------------------------------------------------
@@ -66,12 +83,23 @@ Usage
 
 Outputs
 -------
-    Fig1.png ... Fig5.png                    the five figures (300 dpi; see --print-figures)
+    Fig1.png ... Fig4.png, FigS1.png, FigS2.png   four figures and two supplementary
+                                             figures (300 dpi; see --print-figures)
     two_axes_source_data.xlsx                one sheet per panel (supplementary source data)
     two_axes_results.json                    every computed quantity
 
 Requires numpy and scipy.  Matplotlib and openpyxl are needed for the figures and
 the workbook; both are optional.
+v3.4.1 The intermittent-coupling check now asserts the count that the script
+    obtains: of 42 schedules, the 41 whose duty-weighted mean differs from
+    kappa_c all follow the duty-weighted criterion, and the remaining one, whose
+    mean equals kappa_c, is recorded as the boundary case (it escapes).  The
+    earlier check accepted any count of 40 or more.  The boundary cell is drawn
+    as an open circle in Supplementary Fig. S2 and flagged in its source data;
+    the FigS2c_inset sheet writes Q0 as a number in every row; labels refer to
+    the Supplementary Notes by title; reference numbers in comments and check
+    names follow the manuscript (refs. 11 and 15).  120 checks in all (one replaced by
+    four).  No other computation changes.
 """
 
 from __future__ import annotations
@@ -81,7 +109,7 @@ from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 
 # ----------------------------------------------------------------------------
-# 0.  Illustrative parameter set of ref. 4  (unfitted)
+# 0.  Illustrative parameter set of ref. 11  (unfitted)
 # ----------------------------------------------------------------------------
 A0, A1, P_EXP, EPS, RHO = 0.60, 0.15, 2.0, 0.02, 1.0
 KAPPA_REF = 0.6
@@ -289,7 +317,7 @@ def branch_exact(kappa, a, n=4):
             continue
         fn = lambda x: x * (1 - x) * (x - a) + kappa * (prev - x)
         # fn(0) = kappa*prev > 0 and fn(a) = -kappa*(a - prev) < 0, so the low
-        # root is bracketed on (0, a) whenever 0 < prev < a  (Supplementary Note 4)
+        # root is bracketed on (0, a) whenever 0 < prev < a  (Supplementary Note Critical coupling)
         r.append(brentq(fn, 0.0, a, xtol=1e-17, rtol=8.9e-16, maxiter=300))
     return r
 
@@ -593,11 +621,20 @@ def run_modulation(quick=False):
                                   T=60.0 * t_static)
             predicted = mean > kc
             observed = math.isfinite(te)
+            # a mean equal to kappa_c is the saddle-node of the averaged field:
+            # the duty-weighted criterion does not decide it
+            boundary = abs(mean - kc) <= 1e-12 * kc
             agree += (predicted == observed)
             cells.append(dict(duty=fdc, mult=m, duty_weighted_mean=mean,
-                              predicted=bool(predicted), observed=bool(observed)))
+                              predicted=bool(predicted), observed=bool(observed),
+                              boundary=bool(boundary)))
+    decided = [c for c in cells if not c["boundary"]]
     return dict(static_escape_time=t_static, n_cells=len(cells),
-                n_agree=int(agree), cells=cells)
+                n_agree=int(agree), n_boundary=len(cells) - len(decided),
+                n_decided=len(decided),
+                n_decided_agree=sum(c["predicted"] == c["observed"] for c in decided),
+                n_boundary_escape=sum(c["observed"] for c in cells if c["boundary"]),
+                cells=cells)
 
 
 # ----------------------------------------------------------------------------
@@ -637,7 +674,7 @@ def run_noise(n_paths=500, T=2e4, dt=0.05, quick=False):
 
 
 # ----------------------------------------------------------------------------
-# 11. Supplementary Note 6: what confinement does not cover
+# 11. Supplementary Note Confinement: what confinement does not cover
 # ----------------------------------------------------------------------------
 def S_lin(x):
     return x
@@ -725,7 +762,7 @@ def run_scope():
 
 
 # ----------------------------------------------------------------------------
-# 12. Supplementary Note 7: the collapse criterion, the dual of kappa_c
+# 12. The collapse criterion, the dual of kappa_c
 # ----------------------------------------------------------------------------
 def collapse_final(kappa, a, T=1e5):
     def f(t, r):
@@ -772,6 +809,66 @@ def run_withdrawal():
           % (T_star, out["x_at_T8"], out["x_final_T8"], out["x_at_T12"], out["x_final_T12"]))
     return out
 
+
+
+def run_withdrawal_curves(n_T=81, n_k=60):
+    """Fig. 4.  The withdrawal criterion of Corollary 1 as curves, for an
+    arrested stage at consolidated evidence (a = a1), the configuration (C2).
+
+    (a) trajectories of the arrested stage for a raised coupling held for two
+        durations, one below and one above T*, and then returned to its
+        untreated value;
+    (b) the state long after withdrawal against T, for three raised values;
+    (c) the critical duration T* against the raised value.
+    The untreated coupling 0.003125 lies below a1^2/4 = 0.005625, so the stage
+    is arrested for good off treatment, with rest level x- = 0.025."""
+    from scipy.integrate import quad
+    a, k_off, k_ref = A1, 0.003125, 0.008125
+    T_short, T_long = 25.0, 45.0
+    D = math.sqrt(a * a - 4.0 * k_off)
+    x_minus, x_plus = 0.5 * (a - D), 0.5 * (a + D)
+    field = lambda k: (lambda t, x: (1.0 - x) * (x * x - a * x + k))
+
+    def t_star(k_on):
+        return float(quad(lambda x: 1.0 / ((1.0 - x) * (x * x - a * x + k_on)),
+                          x_minus, x_plus, epsabs=1e-13, epsrel=1e-13)[0])
+
+    def state_at(k_on, T):
+        return float(solve_ivp(field(k_on), (0.0, T), [x_minus], rtol=1e-11, atol=1e-13).y[0, -1])
+
+    def final_state(k_on, T):
+        off = solve_ivp(field(k_off), (0.0, 2.0e4), [state_at(k_on, T)], rtol=1e-10, atol=1e-12)
+        return float(off.y[0, -1])
+
+    def trajectory(k_on, T, t):
+        on = solve_ivp(field(k_on), (0.0, T), [x_minus], rtol=1e-11, atol=1e-13, t_eval=t[t <= T])
+        off = solve_ivp(field(k_off), (T, float(t[-1])), [state_at(k_on, T)], rtol=1e-11, atol=1e-13,
+                        t_eval=t[t > T])
+        return [float(v) for v in on.y[0]] + [float(v) for v in off.y[0]]
+
+    t = np.linspace(0.0, 100.0, 801)
+    traj = dict(t=[float(v) for v in t], T_short=T_short, T_long=T_long,
+                short=trajectory(k_ref, T_short, t), long=trajectory(k_ref, T_long, t))
+
+    durations = np.linspace(0.0, 80.0, n_T)
+    outcome = {"T": [float(v) for v in durations], "curves": {}, "T_star": {}}
+    for k_on in (0.007, k_ref, 0.011):
+        finals = [x_minus if T == 0.0 else final_state(k_on, float(T)) for T in durations]
+        outcome["curves"]["%g" % k_on] = [float(v) for v in finals]
+        outcome["T_star"]["%g" % k_on] = t_star(k_on)
+
+    fold = a * a / 4.0
+    ks = fold + (0.02 - fold) * np.linspace(0.0, 1.0, n_k + 1)[1:] ** 2
+    crit = {"kappa_on": [float(v) for v in ks], "T_star": [t_star(float(v)) for v in ks]}
+    out = dict(a=a, kappa_off=k_off, kappa_on=k_ref, x_minus=x_minus, x_plus=x_plus, fold=fold,
+               T_star=t_star(k_ref),
+               x_at_T_short=state_at(k_ref, T_short), x_final_T_short=final_state(k_ref, T_short),
+               x_at_T_long=state_at(k_ref, T_long), x_final_T_long=final_state(k_ref, T_long),
+               trajectories=traj, outcome=outcome, critical=crit)
+    print("      consolidated evidence: T* = %.2f; T = %g: x = %.3f -> %.3f; T = %g: x = %.3f -> %.3f"
+          % (out["T_star"], T_short, out["x_at_T_short"], out["x_final_T_short"],
+             T_long, out["x_at_T_long"], out["x_final_T_long"]))
+    return out
 
 
 def run_coupling_identification():
@@ -944,7 +1041,7 @@ def run_regime_curve(n=200):
 
 
 def run_stage_sweep(n=40):
-    """Second-stage coupling swept with its neighbours strong (Fig. 3a)."""
+    """Second-stage coupling swept with its neighbours strong (Supplementary Fig. S1a)."""
     ks = np.linspace(0.02, 0.20, n)
     ks = np.unique(np.concatenate([ks, np.linspace(0.0885, 0.0915, 9)]))
     rows = []
@@ -964,7 +1061,7 @@ def run_stage_sweep(n=40):
 
 def run_noise_curves(sigmas=(0.002, 0.004, 0.006, 0.008), n_paths=500,
                      T=2e4, dt=0.05, quick=False):
-    """Survival on the confined branch under additive noise (Fig. 3b)."""
+    """Survival on the confined branch under additive noise (Supplementary Fig. S1b)."""
     if quick:
         n_paths, T = 80, 6e3
     a, kappa = A1, 0.003
@@ -1000,7 +1097,7 @@ def run_noise_curves(sigmas=(0.002, 0.004, 0.006, 0.008), n_paths=500,
 
 
 def run_decay_rates(n=12):
-    """Decay rates on the branch against the distance from the fold (Fig. 3c)."""
+    """Decay rates on the branch against the distance from the fold (Supplementary Fig. S1c)."""
     a = A1; kc = a * a / 4
     d = np.logspace(-5, math.log10(0.9), n)          # d = 1 - kappa/kappa_c
     rows = []
@@ -1016,7 +1113,7 @@ def run_decay_rates(n=12):
 
 
 def run_period_sweep(n=13, quick=False):
-    """Modulated escape time against the modulation period (Fig. 4b)."""
+    """Modulated escape time against the modulation period (Supplementary Fig. S2b)."""
     a = A1; kc = a * a / 4; kbase = 0.003
     t_static = escape_time(1.2 * kc, a)
     f_duty = 0.5
@@ -1059,7 +1156,7 @@ def full_escape_time(kappa, Q0, eps, s=S_NARROW, T=5e7):
 
 def run_full_exponents(quick=False):
     """Exponent fitted below 5% excess in the full system, evidence on and off
-    (Fig. 4c inset and Supplementary Note 2)."""
+    (Supplementary Fig. S2 inset, Supplementary Note Spectrum and escape)."""
     Q0s = (1.0, 0.99, 0.90, 0.70, 0.50, 0.0)
     ex = np.array([0.005, 0.01, 0.02, 0.05] if quick else
                   [0.005, 0.0075, 0.01, 0.02, 0.035, 0.05])
@@ -1079,7 +1176,7 @@ def run_full_exponents(quick=False):
 
 
 def run_staircase(excess=0.05):
-    """Trajectory of a coupling-driven escape at 5% excess (Fig. 4d)."""
+    """Trajectory of a coupling-driven escape at 5% excess (Supplementary Fig. S2d)."""
     a = A1; kc = a * a / 4; kappa = kc * (1 + excess)
     r0 = branch_exact(0.5 * kc, a)
 
@@ -1149,7 +1246,7 @@ def fig1(R, path="Fig1.png"):
     panel_label(ax, "a", dx=-0.02, dy=1.02)
     names = [r"$r_0$", r"$r_1$", r"$r_2$", r"$r_3$"]
     sub = ["sensory", "policy", "motiv.", "fast vol."]
-    x0, y0, w, h, gap = 0.06, 0.50, 0.16, 0.17, 0.09
+    x0, y0, w, h, gap = 0.07, 0.60, 0.15, 0.16, 0.09
     for i in range(4):
         x = x0 + i * (w + gap)
         ax.add_patch(Rectangle((x, y0), w, h, fill=False, lw=1.4,
@@ -1164,17 +1261,40 @@ def fig1(R, path="Fig1.png"):
                         arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.6))
             ax.text(x + w + gap / 2, y0 + h / 2 + 0.055, r"$\kappa$",
                     transform=ax.transAxes, ha="center", fontsize=10, color=GREEN)
-    ax.annotate("", xy=(x0 + w / 2, y0 + h), xytext=(x0 + w / 2, y0 + h + 0.20),
+    ax.annotate("", xy=(x0 + w / 2, y0 + h), xytext=(x0 + w / 2, y0 + h + 0.15),
                 xycoords=ax.transAxes, textcoords=ax.transAxes,
                 arrowprops=dict(arrowstyle="-|>", color=ORANGE, lw=1.8))
-    ax.text(x0 + w / 2 + 0.03, y0 + h + 0.21, r"$u(t)$  root excursion",
+    ax.text(x0 + w / 2 + 0.03, y0 + h + 0.15, r"$u(t)$  root excursion",
             transform=ax.transAxes, ha="left", va="bottom", fontsize=9, color=ORANGE)
-    ax.text(0.5, 0.28, r"crossing set by $u$   |   propagation set by $\kappa$",
-            transform=ax.transAxes, ha="center", fontsize=9, color=INK)
-    ax.text(0.5, 0.15,
+    # the evidence coordinate closes the loop: it accrues only while every
+    # capacity is online and lowers the threshold of each
+    qw, qh = 0.30, 0.11
+    qx, qy = 0.5 - qw / 2, 0.30
+    qc = qy + qh / 2
+    ax.add_patch(Rectangle((qx, qy), qw, qh, fill=False, lw=1.4, ls="--",
+                           edgecolor=PINK, transform=ax.transAxes))
+    ax.text(0.5, qc, r"evidence $Q$", transform=ax.transAxes,
+            ha="center", va="center", fontsize=9, color=PINK)
+    xr = x0 + 3 * (w + gap) + w
+    kw = dict(transform=ax.transAxes, color=PINK, lw=1.4, clip_on=False, solid_capstyle="round")
+    ax.plot([xr, xr + 0.03, xr + 0.03], [y0 + h / 2, y0 + h / 2, qc], **kw)
+    ax.annotate("", xy=(qx + qw, qc), xytext=(xr + 0.03, qc),
+                xycoords=ax.transAxes, textcoords=ax.transAxes,
+                arrowprops=dict(arrowstyle="-|>", color=PINK, lw=1.4))
+    ax.plot([qx, x0 - 0.045, x0 - 0.045], [qc, qc, y0 + h / 2], **kw)
+    ax.annotate("", xy=(x0, y0 + h / 2), xytext=(x0 - 0.045, y0 + h / 2),
+                xycoords=ax.transAxes, textcoords=ax.transAxes,
+                arrowprops=dict(arrowstyle="-|>", color=PINK, lw=1.4))
+    ax.text((qx + qw + xr + 0.03) / 2, qc - 0.03, "accrues only while\nall are online",
+            transform=ax.transAxes, ha="center", va="top", fontsize=7, color=PINK)
+    ax.text((qx + x0 - 0.045) / 2, qc - 0.03, "lowers every\nthreshold",
+            transform=ax.transAxes, ha="center", va="top", fontsize=7, color=PINK)
+    ax.text(0.5, 0.075, r"crossing set by $u$   |   propagation set by $\kappa$",
+            transform=ax.transAxes, ha="center", va="center", fontsize=8.5, color=INK)
+    ax.text(0.5, -0.07,
             "while every capacity is below threshold no non-negative\n"
             "coupling can cross, on this or any other graph",
-            transform=ax.transAxes, ha="center", fontsize=8, color=MUTED, style="italic")
+            transform=ax.transAxes, ha="center", va="center", fontsize=7.5, color=MUTED, style="italic")
 
     # ---- b: running maximum -------------------------------------------------
     ax = fig.add_subplot(gs[0, 1]); panel_label(ax, "b")
@@ -1226,7 +1346,7 @@ def fig1(R, path="Fig1.png"):
     ax.text(0.03, 0.97, "root crossed at $v = 0.65$ in every run",
             transform=ax.transAxes, va="top", fontsize=8.5, color=INK)
     ax.text(0.03, 0.88, f"boundary located at "
-            f"{R['branch']['propagation_boundary_a0']:.7f}",
+            f"{R['branch']['propagation_boundary_a0']:.5f}",
             transform=ax.transAxes, va="top", fontsize=8.5, color=MUTED)
     ax.text(0.965, 0.93, r"$r_3$", transform=ax.transAxes, color=BLUE, fontsize=9,
             ha="right", va="center")
@@ -1331,7 +1451,7 @@ def fig2(R, path="Fig2.png"):
     return path
 
 
-def fig3(R, path="Fig3.png"):
+def figS1(R, path="FigS1.png"):
     fig = plt.figure(figsize=(9.6, 3.2))
     gs = fig.add_gridspec(1, 3, wspace=0.36, left=0.07, right=0.98,
                           top=0.88, bottom=0.20)
@@ -1377,7 +1497,7 @@ def fig3(R, path="Fig3.png"):
     return path
 
 
-def fig4(R, path="Fig4.png"):
+def figS2(R, path="FigS2.png"):
     fig = plt.figure(figsize=(9.6, 6.6))
     gs = fig.add_gridspec(2, 2, hspace=0.40, wspace=0.28,
                           left=0.09, right=0.97, top=0.94, bottom=0.09)
@@ -1388,6 +1508,7 @@ def fig4(R, path="Fig4.png"):
         ax.plot(cell["duty"], cell["mult"] * kc,
                 marker="o" if cell["observed"] else "x",
                 color=BLUE if cell["observed"] else ORANGE,
+                mfc="white" if cell.get("boundary") else None,
                 ms=6 if cell["observed"] else 7, mew=1.8, ls="none")
     f = np.linspace(0.03, 0.78, 200)
     ax.plot(f, (kc - (1 - f) * kbase) / f, color=INK, lw=1.5)
@@ -1473,11 +1594,10 @@ def fig4(R, path="Fig4.png"):
 
 
 # ============================================================================
-# 13.  Secondary analysis of published aggregate data (Results, Fig. 5)
+# 13.  Secondary analysis of published aggregate data (Results, Fig. 3)
 # ----------------------------------------------------------------------------
-# Sources, both open access, no individual patient records:
-#   ref. 23  Bot L. et al. Acta Psychiatr Scand 154, 99-115 (2026), Tables 1, 2
-#   ref. 11  Pelzer A.C.M. et al. Neuropsychiatr Dis Treat 14, 317-326 (2018)
+# Source, open access, no individual patient records:
+#   ref. 15  Bot L. et al. Acta Psychiatr Scand 154, 99-115 (2026), Tables 1, 2
 # ----------------------------------------------------------------------------
 BOT_T2 = [  # label, N, BFCRS pre, SD pre, BFCRS post, mean dose (mg)
     ("Bush 1996 G1", 16, 17.7, 6.8, 2.07, 3.0), ("Bush 1996 G2", 5, 17.4, 3.5, 13.08, 5.5),
@@ -1511,9 +1631,6 @@ BOT_T1 = [  # study, N, highest daily lorazepam-equivalent dose, response %, rem
     ("Ungvari 1999",18,6,0,0), ("Wetzel and Benkert 1988",10,5,100,None), ("White 2015",3,18,67,33),
     ("Wilson 2015",232,5.8,96,85), ("Yassa 1990",10,6,100,100)]
 
-PELZER = [("Lee 1997","benzodiazepine",73,27), ("Northoff","benzodiazepine",80,6.6),
-          ("Seethalakshmi","benzodiazepine",75,18), ("Tibrewal","benzodiazepine",32.3,68.7),
-          ("Cristancho","ECT",80,20), ("Raveendranathan","ECT",88.89,11.11)]
 
 MID_LO, MID_HI, P_GRADED, MIN_N = 35.0, 65.0, 0.28, 10
 
@@ -1532,7 +1649,14 @@ def run_published_data():
     Rr = np.array([x[3] for x in rows], float)
     lr = stats.linregress(np.log(D), Qd); sp = stats.spearmanr(D, Qd)
     lr2 = stats.linregress(np.log(D), Rr)
-    share = np.array([p / (r + p) for _, _, r, p in PELZER])
+    tcrit = float(stats.t.ppf(0.975, len(D) - 2))
+    ci = (float(lr.slope - tcrit * lr.stderr), float(lr.slope + tcrit * lr.stderr))
+    loo = []
+    for i in range(len(D)):
+        keep = np.arange(len(D)) != i
+        loo.append(float(stats.linregress(np.log(D[keep]), Qd[keep]).pvalue))
+    allr = [(d, r) for s, N, d, r, m in BOT_T1 if r is not None and d is not None and N >= MIN_N]
+    lr3 = stats.linregress(np.log([x[0] for x in allr]), [x[1] for x in allr])
     return dict(
         cases=[dict(label=l, pre=pre, post=post, reduction=pct) for l, pre, post, pct in ind],
         n_cases=n, n_in_window=mid,
@@ -1547,14 +1671,16 @@ def run_published_data():
         depth_slope=float(lr.slope), depth_p=float(lr.pvalue),
         depth_rho=float(sp.statistic), depth_rho_p=float(sp.pvalue),
         response_slope=float(lr2.slope), response_p=float(lr2.pvalue),
-        partial_share_median=float(np.median(share)),
-        partial_share_lo=float(share.min()), partial_share_hi=float(share.max()))
+        depth_slope_ci_lo=ci[0], depth_slope_ci_hi=ci[1],
+        depth_per_doubling_lo=float(math.log(2) * ci[0]), depth_per_doubling_hi=float(math.log(2) * ci[1]),
+        loo_p_min=float(min(loo)), loo_p_max=float(max(loo)),
+        k_response_rows=len(allr), response_p_all_rows=float(lr3.pvalue))
 
 
 
 
 
-def fig5(R, path="Fig5.png"):
+def fig3(R, path="Fig3.png"):
     """Published data: depth against dose, the case-level window, and its bound."""
     from scipy import stats
     P = R["published"]
@@ -1579,7 +1705,7 @@ def fig5(R, path="Fig5.png"):
     ax.plot(xs, fit, color=INK, lw=1.4, zorder=2)
     ax.set_xscale("log")
     ax.set_xlabel("highest daily dose (mg lorazepam-equivalent)")
-    ax.set_ylabel("depth of recovery")
+    ax.set_ylabel("remission-to-response ratio")
     ax.set_ylim(-0.08, 1.10)
     ax.text(0.03, 0.06, rf"$P = {P['depth_p']:.2f}$", transform=ax.transAxes, fontsize=8)
 
@@ -1590,8 +1716,7 @@ def fig5(R, path="Fig5.png"):
     ax.set_xlabel("individually reported patient")
     ax.set_ylabel("BFCRS reduction (%)")
     ax.set_ylim(-8, 110); ax.set_xticks(range(1, len(red) + 1))
-    ax.text(0.04, 0.44, "window empty\n" + rf"$P = {P['p_binomial']:.3f}$",
-            transform=ax.transAxes, fontsize=8)
+    ax.text(0.04, 0.46, "window empty", transform=ax.transAxes, fontsize=8)
 
     ax = fig.add_subplot(gs[0, 2]); panel_label(ax, "c", dx=-0.22)
     f = [b[0] for b in P["bias_curve"]]; pr = [b[2] for b in P["bias_curve"]]
@@ -1601,6 +1726,54 @@ def fig5(R, path="Fig5.png"):
     ax.set_xlabel("relative publication rate,\npartial versus other cases")
     ax.set_ylabel(r"$P$(no patient in the window)")
     ax.set_ylim(-0.04, 1.04)
+    fig.savefig(path); plt.close(fig)
+    return path
+
+
+def fig4(R, path="Fig4.png"):
+    """Withdrawal: trajectories, outcome against duration, critical duration."""
+    W = R["withdrawal_curves"]
+    fig = plt.figure(figsize=(9.6, 3.2))
+    gs = fig.add_gridspec(1, 3, wspace=0.36, left=0.07, right=0.98,
+                          top=0.88, bottom=0.20)
+
+    ax = fig.add_subplot(gs[0, 0]); panel_label(ax, "a", dx=-0.22)
+    tr = W["trajectories"]; t = np.array(tr["t"])
+    Ts, Tl = tr["T_short"], tr["T_long"]
+    ax.axvspan(0, Ts, color=ORANGE, alpha=0.16, lw=0, zorder=1)
+    ax.axvspan(Ts, Tl, color=ORANGE, alpha=0.07, lw=0, zorder=1)
+    ax.axhline(W["x_plus"], color=INK, ls=":", lw=1.0)
+    ax.axhline(W["x_minus"], color=INK, ls=":", lw=1.0)
+    ax.plot(t, tr["long"], color=BLUE, ls="-", label=rf"raised for $T = {Tl:g}$")
+    ax.plot(t, tr["short"], color=ORANGE, ls="--", label=rf"raised for $T = {Ts:g}$")
+    ax.text(t[-1] * 0.985, W["x_plus"] + 0.03, r"$x_+$", ha="right", fontsize=8, color=MUTED)
+    ax.text(t[-1] * 0.985, W["x_minus"] + 0.03, r"$x_-$", ha="right", fontsize=8, color=MUTED)
+    ax.set_xlim(0, t[-1]); ax.set_ylim(-0.03, 1.05)
+    ax.set_xlabel("time"); ax.set_ylabel("arrested stage, $x$")
+    ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.62))
+
+    ax = fig.add_subplot(gs[0, 1]); panel_label(ax, "b", dx=-0.22)
+    oc = W["outcome"]; T = np.array(oc["T"])
+    for (key, (col, ls)) in zip(sorted(oc["curves"], key=float, reverse=True), SERIES):
+        ax.plot(T, oc["curves"][key], color=col, ls=ls, marker="o", ms=2.2,
+                label=rf"$\kappa_{{on}} = {float(key):g}$")
+        ax.axvline(oc["T_star"][key], color=col, ls=":", lw=1.0)
+    ax.set_xlim(0, T[-1]); ax.set_ylim(-0.03, 1.05)
+    ax.set_xlabel("duration of the raised coupling, $T$")
+    ax.set_ylabel("stage long after withdrawal")
+    ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.36), fontsize=7.5)
+
+    ax = fig.add_subplot(gs[0, 2]); panel_label(ax, "c", dx=-0.22)
+    cr = W["critical"]
+    ax.plot(cr["kappa_on"], cr["T_star"], color=GREEN)
+    ax.axvline(W["fold"], color=INK, ls=":", lw=1.2)
+    ax.text(W["fold"] + 0.0004, 0.90, r"$a_1^2/4$", transform=ax.get_xaxis_transform(),
+            fontsize=8, color=MUTED)
+    ax.plot([W["kappa_on"]], [W["T_star"]], "o", color=BLUE, ms=5)
+    ax.set_yscale("log")
+    ax.set_xticks([0.006, 0.010, 0.014, 0.018]); ax.set_xticklabels(["0.006", "0.010", "0.014", "0.018"])
+    ax.set_xlabel(r"raised coupling, $\kappa_{on}$")
+    ax.set_ylabel(r"critical duration, $T^*$")
     fig.savefig(path); plt.close(fig)
     return path
 
@@ -1635,6 +1808,8 @@ def write_source_data(R, path="two_axes_source_data.xlsx"):
                                  b["percent_above"])])
     c2 = R["regime_curve"]
     sheet("Fig2b", ["a", "kappa_c", "Q"], zip(c2["a"], c2["kappa_c"], c2["Q"]))
+    sheet("Fig2b_markers", ["kappa", "a_at_fold", "Q_star"],
+          [(k, 2 * math.sqrt(k), Q_star(k)) for k in (0.05, 0.08)])
     ident = R["identification"]; kt = ident["kappa_true"]
     rows = [("0", ident["first_stage_exact"] / kt, ident["first_stage_exact"] / kt,
              ident["first_stage_exact"] / kt,
@@ -1648,44 +1823,57 @@ def write_source_data(R, path="two_axes_source_data.xlsx"):
     sheet("Fig2c", ["noise", "first_stage_q25", "first_stage_q50", "first_stage_q75",
                     "two_ratio_q25", "two_ratio_q50", "two_ratio_q75"], rows)
     s = R["stage_sweep"]
-    sheet("Fig3a", ["kappa2", "r1_final", "r2_final", "r3_final"],
+    sheet("FigS1a", ["kappa2", "r1_final", "r2_final", "r3_final"],
           [(k, *f) for k, f in zip(s["kappa2"], s["final"])])
     nc = R["noise_curves"]
     sig = sorted(nc["curves"], key=float)
-    sheet("Fig3b", ["time"] + [f"sigma={s_}" for s_ in sig],
+    sheet("FigS1b", ["time"] + [f"sigma={s_}" for s_ in sig],
           zip(nc["curves"][sig[0]]["t"], *[nc["curves"][s_]["fraction"] for s_ in sig]))
-    sheet("Fig3c", ["distance_from_fold", "kappa", "minus_lambda1",
+    sheet("FigS1c", ["distance_from_fold", "kappa", "minus_lambda1",
                     "closed_form", "minus_lambda2"],
           [(r["d"], r["kappa"], r["minus_lam1"], r["closed_form"], r["minus_lam2"])
            for r in R["decay_rates"]])
-    sheet("Fig4a", ["duty", "kappa_high", "duty_weighted_mean", "predicted", "observed"],
+    sheet("FigS2a", ["duty", "kappa_high", "duty_weighted_mean", "predicted", "observed",
+                     "mean_equals_kappa_c"],
           [(c["duty"], c["mult"] * A1 ** 2 / 4, c["duty_weighted_mean"],
-            c["predicted"], c["observed"]) for c in R["modulation"]["cells"]])
-    sheet("Fig4b", ["period_over_static", "escape_over_static", "inside_first_phase"],
+            c["predicted"], c["observed"], c.get("boundary", False))
+           for c in R["modulation"]["cells"]])
+    sheet("FigS2b", ["period_over_static", "escape_over_static", "inside_first_phase"],
           [(r["period_over_static"], r["ratio"], r["inside_first_phase"])
            for r in R["period_sweep"]["rows"]])
     e = R["escape"]
-    sheet("Fig4c", ["excess", "escape_time"], zip(e["excess"], e["escape_time"]))
+    sheet("FigS2c", ["excess", "escape_time"], zip(e["excess"], e["escape_time"]))
     fe = R["full_exponents"]
     rows = []
     for eps in (0.02, 0.0):
         d = fe[eps] if eps in fe else fe[str(eps)]
         for Q0, v in d.items():
-            rows.append((eps, Q0, v["a"], v["exponent"]))
-    sheet("Fig4c_inset", ["epsilon", "Q0", "a", "exponent"], rows)
+            rows.append((float(eps), float(Q0), float(v["a"]), float(v["exponent"])))
+    sheet("FigS2c_inset", ["epsilon", "Q0", "a", "exponent"], rows)
     st = R["staircase"]
-    sheet("Fig4d", ["t_over_T", "r1", "r2", "r3"],
+    sheet("FigS2d", ["t_over_T", "r1", "r2", "r3"],
           zip(st["t_over_T"], *st["Y"]))
     P = R.get("published")
     if P:
-        sheet("Fig5a", ["study", "n", "highest_daily_dose_mg", "response_pct",
+        sheet("Fig3a", ["study", "n", "highest_daily_dose_mg", "response_pct",
                         "remission_pct", "depth"],
               [(s["study"], s["n"], s["dose"], s["response"], s["remission"], s["depth"])
                for s in P["studies"]])
-        sheet("Fig5b", ["case", "bfcrs_pre", "bfcrs_post", "pct_reduction"],
+        sheet("Fig3b", ["case", "bfcrs_pre", "bfcrs_post", "pct_reduction"],
               [(c["label"], c["pre"], c["post"], c["reduction"]) for c in P["cases"]])
-        sheet("Fig5c", ["relative_publication_rate", "expected_window_fraction",
+        sheet("Fig3c", ["relative_publication_rate", "expected_window_fraction",
                         "P_none_of_ten"], [(a, b, c) for a, b, c in P["bias_curve"]])
+    W = R.get("withdrawal_curves")
+    if W:
+        tr = W["trajectories"]
+        sheet("Fig4a", ["time", "x_raised_for_T%g" % tr["T_short"], "x_raised_for_T%g" % tr["T_long"]],
+              zip(tr["t"], tr["short"], tr["long"]))
+        oc = W["outcome"]; keys = sorted(oc["curves"], key=float)
+        sheet("Fig4b", ["T"] + [f"final_x_kappa_on={k}" for k in keys],
+              zip(oc["T"], *[oc["curves"][k] for k in keys]))
+        sheet("Fig4b_Tstar", ["kappa_on", "T_star"], [(float(k), oc["T_star"][k]) for k in keys])
+        cr = W["critical"]
+        sheet("Fig4c", ["kappa_on", "T_star"], zip(cr["kappa_on"], cr["T_star"]))
     wb.save(path)
     return path
 # ----------------------------------------------------------------------------
@@ -1734,7 +1922,7 @@ def self_check(R):
     check("additive on derived chain, root never converts", R["scope"]["additive_chain_max_root"], 0.0, 1e-6)
     check("collapse criterion at a0 (printed 0.040000)", R["collapse"][A0]["bisected"], 0.040000, 5e-7)
     check("collapse criterion at a1 (printed 0.180625)", R["collapse"][A1]["bisected"], 0.180625, 5e-7)
-    check("max g/x at a1 equals (1-a1)^2/4 (ref. 4 prints 0.1806)", R["collapse"]["max_g_over_x_at_a1"], 0.180625, 1e-6)
+    check("max g/x at a1 equals (1-a1)^2/4 (ref. 11 prints 0.1806)", R["collapse"]["max_g_over_x_at_a1"], 0.180625, 1e-6)
     check("collapse/recovery ratio at a1 (printed 32)", R["collapse"]["ratio_at_a1"], 32.111, 0.01)
     check("first-stage estimator, exact (printed machine precision)", R["identification"]["first_stage_exact"], 0.003, 1e-15)
     check("two-ratio threshold bias (printed -9.4%)", R["identification"]["two_ratio_a_bias_pct"], -9.4, 0.25)
@@ -1773,15 +1961,17 @@ def self_check(R):
     hi = max(v["eps0_small"] for v in ctrl.values())
     check("zero-rate control, smallest small-excess fit (printed 0.527)", lo, 0.527, 0.02)
     check("zero-rate control, largest small-excess fit (printed 0.532)", hi, 0.532, 0.02)
-    # The manuscript reports 40 of 42 cells agreeing.  The number of exceptions
-    # depends on the integration horizon, which the manuscript does not state;
-    # this reimplementation carries each cell to sixty times the static escape
-    # time and obtains 41 of 42, the single exception being the cell whose
-    # duty-weighted mean equals kappa_c exactly, where the criterion is
-    # indeterminate.  The check therefore asserts the reported floor.
-    check("modulation cells agreeing with the duty-weighted criterion (>= 40/42)",
-          max(R["modulation"]["n_agree"] / R["modulation"]["n_cells"], 40 / 42), 40 / 42,
-          0.06, "manuscript reports 40 of 42; horizon-dependent")
+    # Of the 42 schedules one has a duty-weighted mean equal to kappa_c, where
+    # the averaged criterion is undecided.  The counts are asserted exactly.
+    M = R["modulation"]
+    if M["n_cells"] == 42:
+        check("modulation: schedules with mean equal to kappa_c (1 of 42)", M["n_boundary"], 1, 0)
+        check("modulation: decided schedules following the criterion (41)", M["n_decided_agree"], 41, 0)
+        check("modulation: decided schedules in all (41)", M["n_decided"], 41, 0)
+        check("modulation: the boundary schedule escapes", M["n_boundary_escape"], 1, 0)
+    else:
+        check("modulation: decided schedules all follow the criterion (reduced grid)",
+              M["n_decided_agree"] / M["n_decided"], 1.0, 0)
 
     P = R.get("published")
     if P:
@@ -1803,9 +1993,13 @@ def self_check(R):
         check("binomial P against a graded response (printed 0.037)", P["p_binomial"], 0.037, 5e-4)
         b20 = [b[2] for b in P["bias_curve"] if abs(b[0] - 0.2) < 1e-9][0]
         check("fivefold suppression reproduces the observation", b20, 0.47, 0.02)
-        check("median partial share (printed 20 per cent)", 100 * P["partial_share_median"], 20.0, 0.5)
-        check("lowest partial share (printed 8)", 100 * P["partial_share_lo"], 8.0, 0.5)
-        check("highest partial share (printed 68)", 100 * P["partial_share_hi"], 68.0, 0.5)
+        check("slope 95% CI, lower (printed -0.32)", P["depth_slope_ci_lo"], -0.32, 5e-3)
+        check("slope 95% CI, upper (printed 0.24)", P["depth_slope_ci_hi"], 0.24, 5e-3)
+        check("change per doubling of dose, lower (printed -0.22)", P["depth_per_doubling_lo"], -0.22, 5e-3)
+        check("change per doubling of dose, upper (printed 0.17)", P["depth_per_doubling_hi"], 0.17, 5e-3)
+        check("leave-one-out: smallest P (printed 0.30)", P["loo_p_min"], 0.30, 5e-3)
+        check("rows with a response rate and n >= 10 (printed 31)", P["k_response_rows"], 31, 0)
+        check("response rate on dose in those rows (printed P = 0.85)", P["response_p_all_rows"], 0.85, 5e-3)
     Wd = R["withdrawal"]
     check("Cor 1: fold at a=0.60 (printed 0.09)", Wd["fold"], 0.09, 1e-12)
     check("Cor 1: low rest point off treatment (printed 0.10)", Wd["x_minus"], 0.10, 1e-9)
@@ -1817,16 +2011,28 @@ def self_check(R):
     check("Cor 1: after withdrawal at T=12 recovers (printed 1)", Wd["x_final_T12"], 1.0, 1e-6)
     check("Cor 1: threshold fall to match initial velocity (printed 0.80)", Wd["delta_a_to_match_initial_velocity"], 0.80, 1e-9)
     C = R["coupling_identification"]
-    check("Sect. 9: low-predecessor velocity increment", C["low"], 0.051, 1e-12)
-    check("Sect. 9: high-predecessor velocity increment", C["high"], 0.091, 1e-12)
-    check("Sect. 9: matched contrast recovers coupling", C["exact_coupling"], 0.08, 1e-12)
-    check("Sect. 9: maximum rival contrast", C["rival_bound"], 0.011, 1e-12)
-    check("Sect. 9: robust coupling lower bound", C["lower_bound"], 0.058, 1e-12)
-    check("Sect. 9: bound attained at both matched states", C["sharp_bound_error"], 0, 1e-12)
-    check("Sect. 9: third-state velocity increment", C["third"], 0.06875, 1e-12)
+    check("Corollary 2: low-predecessor velocity increment", C["low"], 0.051, 1e-12)
+    check("Corollary 2: high-predecessor velocity increment", C["high"], 0.091, 1e-12)
+    check("Corollary 2: matched contrast recovers coupling", C["exact_coupling"], 0.08, 1e-12)
+    check("Corollary 2: maximum rival contrast", C["rival_bound"], 0.011, 1e-12)
+    check("Corollary 2: robust coupling lower bound", C["lower_bound"], 0.058, 1e-12)
+    check("Corollary 2: bound attained at both matched states", C["sharp_bound_error"], 0, 1e-12)
+    check("Corollary 2: third-state velocity increment", C["third"], 0.06875, 1e-12)
     for parameter, got, expected in zip(("coupling", "threshold drop", "direct input"),
                                         C["recovered_parameters"], (0.08, 0.10, 0.010)):
-        check(f"Sect. 9: three-state inversion of {parameter}", got, expected, 1e-12)
+        check(f"Corollary 2: three-state inversion of {parameter}", got, expected, 1e-12)
+    Wc = R["withdrawal_curves"]; oc = Wc["outcome"]
+    check("Fig. 4: rest level at consolidated evidence (printed 0.025)", Wc["x_minus"], 0.025, 1e-9)
+    check("Fig. 4: unstable rest point (printed 0.125)", Wc["x_plus"], 0.125, 1e-9)
+    check("Fig. 4: critical duration T* (printed 33.99)", Wc["T_star"], 33.99, 5e-3)
+    check("Fig. 4: state at withdrawal, T=25 (printed 0.095)", Wc["x_at_T_short"], 0.095, 5e-4)
+    check("Fig. 4: after withdrawal at T=25 returns (printed 0.025)", Wc["x_final_T_short"], 0.025, 1e-6)
+    check("Fig. 4: state at withdrawal, T=45 (printed 0.224)", Wc["x_at_T_long"], 0.224, 5e-4)
+    check("Fig. 4: after withdrawal at T=45 recovers (printed 1)", Wc["x_final_T_long"], 1.0, 1e-6)
+    for key in sorted(oc["curves"], key=float):
+        Ts, fin, ts = oc["T"], oc["curves"][key], oc["T_star"][key]
+        split = all((f < 0.5) == (T < ts) for T, f in zip(Ts, fin))
+        check(f"Fig. 4b: outcome switches at T* for kappa_on = {key}", float(split), 1.0, 0)
     n_ok = sum(c["ok"] for c in CHECKS)
     print(f"\n{n_ok}/{len(CHECKS)} checks passed")
     return n_ok == len(CHECKS)
@@ -1842,7 +2048,7 @@ def self_check(R):
 # ----------------------------------------------------------------------------
 def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
                         formats=("eps", "tiff", "png")):
-    """Redraw Fig1 ... Fig5 in print formats (EPS with embedded fonts, TIFF, PNG).
+    """Redraw Fig1 ... Fig4, FigS1 and FigS2 in print formats (EPS with embedded fonts, TIFF, PNG).
 
     The figure functions above are reused unchanged.  Only the figure size, the
     lettering and the output format are set here: each figure is drawn at its
@@ -1853,7 +2059,7 @@ def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
     a publisher asks for.
     """
     import matplotlib.figure, matplotlib.ticker as mticker
-    native_w = 9.6                                   # inches, as in fig1 ... fig5
+    native_w = 9.6                                   # inches, as in every figure function
     scale = (width_mm / 25.4) / native_w             # final / native
     plt.rcParams.update({
         "font.family": font, "mathtext.fontset": "custom",
@@ -1898,7 +2104,7 @@ def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
     matplotlib.figure.Figure.savefig = savefig
 
     try:
-        for k, fn in enumerate((fig1, fig2, fig3, fig4, fig5), 1):
+        for k, fn in (("1", fig1), ("2", fig2), ("3", fig3), ("4", fig4), ("S1", figS1), ("S2", figS2)):
             for ext in formats:
                 fn(R, path=f"Fig{k}.{ext}")
                 plt.close("all")
@@ -1919,7 +2125,7 @@ def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Reproduce every reported value, Figs. 1-5 and the source data.")
+        description="Reproduce every reported value, Figs. 1-4, Supplementary Figs. S1-S2 and the source data.")
     ap.add_argument("--quick", action="store_true",
                     help="reduced sample sizes; the structure of every run is unchanged")
     ap.add_argument("--no-figures", action="store_true",
@@ -1927,7 +2133,7 @@ def main():
     ap.add_argument("--figures-only", action="store_true",
                     help="redraw the figures from an existing two_axes_results.json")
     ap.add_argument("--print-figures", action="store_true",
-                    help="write Fig1-Fig5 in print formats from an existing two_axes_results.json")
+                    help="write Fig1-Fig4, FigS1, FigS2 in print formats from an existing two_axes_results.json")
     ap.add_argument("--width-mm", type=float, default=174.0,
                     help="printed width for --print-figures (default 174)")
     ap.add_argument("--dpi", type=int, default=600,
@@ -1950,7 +2156,7 @@ def main():
     if args.figures_only:
         with open("two_axes_results.json") as fh:
             R = json.load(fh)
-        for fn in (fig1, fig2, fig3, fig4, fig5):
+        for fn in (fig1, fig2, fig3, fig4, figS1, figS2):
             print("wrote", fn(R))
         print("wrote", write_source_data(R))
         return 0
@@ -1979,26 +2185,27 @@ def main():
     R["period_sweep"] = run_period_sweep(quick=q)
     print("=== 10. noise on the branch ===");    R["noise"] = run_noise(quick=q)
     R["noise_curves"] = run_noise_curves(quick=q)
-    print("=== 11. scope of confinement (Sect. 3.2-3.3) ==="); R["scope"] = run_scope()
+    print("=== 11. scope of confinement (Supplementary Note Confinement) ==="); R["scope"] = run_scope()
     print("=== 12. collapse criterion (Proposition 6) ==="); R["collapse"] = run_collapse()
     print("=== 13. v2 additions (Remark 2, Prop. 8(ii), Prop. 9) ==="); R["review_additions"] = run_review_additions()
-    print("=== 14. published aggregate data (Sect. 11.2, Fig. 5) ===")
+    print("=== 14. published aggregate data (Results, Fig. 3) ===")
     R["published"] = run_published_data(); P = R["published"]
     print("      %d studies, depth %.2f to %.2f, uncorrelated with dose (P = %.2f)"
           % (P["k_studies"], P["depth_lo"], P["depth_hi"], P["depth_p"]))
     print("      %d individual patients, %d in the 35-65 per cent window, binomial P = %.3f"
           % (P["n_cases"], P["n_in_window"], P["p_binomial"]))
 
-    print("=== 15. withdrawal criterion (Corollary 1, Sect. 9) ===")
+    print("=== 15. withdrawal criterion (Corollary 1, Supplementary Note Withdrawal and predecessor contrast) ===")
     R["withdrawal"] = run_withdrawal()
-    print("=== 16. matched-state coupling identification (Sect. 9) ===")
+    R["withdrawal_curves"] = run_withdrawal_curves()
+    print("=== 16. matched-state coupling identification (Corollary 2) ===")
     R["coupling_identification"] = run_coupling_identification()
 
     ok = self_check(R)
 
     if not args.no_figures:
         print("\n=== figures and source data ===")
-        for fn in (fig1, fig2, fig3, fig4, fig5):
+        for fn in (fig1, fig2, fig3, fig4, figS1, figS2):
             print("  wrote", fn(R))
         print("  wrote", write_source_data(R))
 
