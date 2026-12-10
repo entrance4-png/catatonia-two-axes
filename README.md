@@ -18,6 +18,7 @@ there: a0 = 0.60, a1 = 0.15, p = 2, eps = 0.02, rho = 1, kappa = 0.6.
 |---|---|
 | `catatonia_two_axes_reproduce.py` | One self-contained script (v3.4.1): every reported value, the self-check of each against the printed value (120 checks), the four figures and two supplementary figures, the source-data workbook and the secondary analysis of published aggregate data. No inputs. With `--print-figures` it redraws Fig1–Fig4, FigS1 and FigS2 from `two_axes_results.json` in print formats (EPS with embedded fonts, TIFF at 600 dpi, PNG) at a stated printed width, with lower-case panel labels; `--width-mm`, `--dpi`, `--font` and `--formats` are options. |
 | `figures/` | Fig1–Fig4, FigS1 and FigS2 as EPS, TIFF (600 dpi) and PNG (300 dpi), 174 mm wide. |
+| `source_data/Supplementary_Data_1.xlsx` | The source-data workbook written by the script (its output `two_axes_source_data.xlsx`), as supplied with the manuscript as Supplementary Data 1: one sheet per panel of Fig1–Fig4, FigS1 and FigS2. |
 
 ## Running
 
@@ -40,7 +41,9 @@ decimals, against the exact value a0^2/4 = 0.09.
 
 ## Versions
 
-**v3.4.1** (this release) makes the intermittent-coupling self-check exact (41 of the 41 schedules whose duty-weighted mean differs from kappa_c follow the criterion; the one schedule with mean equal to kappa_c is recorded as the boundary case), 120 checks in all.
+**v3.4.2** (this release) adds the source-data workbook as a file (`source_data/Supplementary_Data_1.xlsx`), so that the data are archived with the code. The script, the figures and all 120 checks are those of v3.4.1.
+
+**v3.4.1** makes the intermittent-coupling self-check exact (41 of the 41 schedules whose duty-weighted mean differs from kappa_c follow the criterion; the one schedule with mean equal to kappa_c is recorded as the boundary case), 120 checks in all.
 
 **v3.4** adds a figure of the withdrawal criterion of Corollary 1 (`run_withdrawal_curves`, `fig4`): trajectories, the long-run outcome against the duration of the raised coupling, and the critical duration against the raised value, with its source-data sheets and ten further self-checks. It is drawn at consolidated evidence (a = 0.15, untreated coupling 0.003125, raised coupling 0.008125, T* = 33.99), where the stage is arrested for good off treatment. Fig. 1a now shows the feedback through the evidence coordinate. In the secondary analysis of published data the ordinate of Fig. 3a is named the reported remission-to-response ratio; a confidence interval for the slope, a leave-one-out repetition and the regression of response rate in all rows reporting it were added; the share of partial remissions taken from a second review was removed with its three checks. There are 117 checks in all. Figures are renumbered to follow the manuscript: Fig. 3 is the published data (formerly Fig. 5), Fig. 4 the withdrawal criterion, and the former Figs. 3 and 4 are Supplementary Figs. S1 and S2 (files `FigS1`, `FigS2`; sheets `FigS1a` … `FigS2d`). No other computation, source-data value, tolerance or check outcome changes.
 

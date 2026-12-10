@@ -1,5 +1,9 @@
 # Changelog
 
+## v3.4.2 — 2026-12-10
+- Added source_data/Supplementary_Data_1.xlsx, the source-data workbook written by the script (output two_axes_source_data.xlsx) and supplied with the manuscript as Supplementary Data 1, so that the source data are archived with the code.
+- The script (v3.4.1), the figures and all 120 self-checks are unchanged.
+
 ## v3.4.1 — 2026-12-03
 - Intermittent coupling (run_modulation, Supplementary Fig. S2). The self-check now asserts the counts the script obtains: of the 42 schedules, one (duty fraction 0.70, elevated coupling 1.2 kappa_c) has a duty-weighted mean equal to kappa_c, where the averaged criterion does not decide the outcome; the other 41 all follow the criterion, and the boundary schedule escapes. The earlier check accepted any count of 40 or more and so could not detect a disagreement with the text. The boundary schedule is drawn as an open circle and flagged in the FigS2a sheet (column mean_equals_kappa_c).
 - Source data: FigS2c_inset writes every value as a number.
