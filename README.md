@@ -2,8 +2,8 @@
 
 Reproduction code and figures for
 
-> Saito H. *Catatonia recovery separates two intervention axes that constrain
-> electroconvulsive therapy.* Manuscript (2026). Preprint: PsyArXiv d6knq.
+> Saito H. *Where electroconvulsive therapy acts in catatonia: two sites of
+> action deduced from a model of ordered recovery.* Manuscript (2026). Preprint: PsyArXiv d6knq.
 > Code: Zenodo concept DOI 10.5281/zenodo.21880298 (resolves to the latest
 > version).
 
@@ -16,8 +16,8 @@ there: a0 = 0.60, a1 = 0.15, p = 2, eps = 0.02, rho = 1, kappa = 0.6.
 
 | File | What it is |
 |---|---|
-| `catatonia_two_axes_reproduce.py` | One self-contained script (v3.4.1): every reported value, the self-check of each against the printed value (120 checks), the four figures and two supplementary figures, the source-data workbook and the secondary analysis of published aggregate data. No inputs. With `--print-figures` it redraws Fig1–Fig4, FigS1 and FigS2 from `two_axes_results.json` in print formats (EPS with embedded fonts, TIFF at 600 dpi, PNG) at a stated printed width, with lower-case panel labels; `--width-mm`, `--dpi`, `--font` and `--formats` are options. |
-| `figures/` | Fig1–Fig4, FigS1 and FigS2 as EPS, TIFF (600 dpi) and PNG (300 dpi), 174 mm wide. |
+| `catatonia_two_axes_reproduce.py` | One self-contained script (v3.5.2): every reported value, the self-check of each against the printed value (120 checks), the four figures and two supplementary figures, the source-data workbook and the secondary analysis of published aggregate data. No inputs. With `--print-figures` it redraws Fig1–Fig4, FigS1 and FigS2 from `two_axes_results.json` in print formats (EPS with embedded fonts, TIFF at 600 dpi, PNG) at a stated printed width, with lower-case panel labels; `--width-mm`, `--dpi`, `--font` and `--formats` are options. |
+| `figures/` | Fig1–Fig4, FigS1 and FigS2 as EPS, TIFF (600 dpi) and PNG (300 dpi), drawn at the native width of the figure functions (`--print-figures --width-mm 243.84`). |
 | `source_data/Supplementary_Data_1.xlsx` | The source-data workbook written by the script (its output `two_axes_source_data.xlsx`), as supplied with the manuscript as Supplementary Data 1: one sheet per panel of Fig1–Fig4, FigS1 and FigS2. |
 
 ## Running
@@ -41,7 +41,13 @@ decimals, against the exact value a0^2/4 = 0.09.
 
 ## Versions
 
-**v3.4.2** (this release) adds the source-data workbook as a file (`source_data/Supplementary_Data_1.xlsx`), so that the data are archived with the code. The script, the figures and all 120 checks are those of v3.4.1.
+**v3.5.2** (this release) redraws Fig. 1a with the evidence Q as a fifth element: a box fed by all four tanks, at a rate proportional to the product of their levels, with a feedback arrow to the threshold line. Nothing else changes.
+
+**v3.5.1** corrects two labels in Fig. 1a: a tank above the line is filled by its own pump, and the evidence lowers the threshold gradually, and accrues whenever the root is above the threshold and every capacity is positive, not only when all are full. Nothing else changes.
+
+**v3.5.0** changes figures only. Fig. 1a draws the model as tanks and pipes in the two configurations the theorems address, nothing recovered and a recovery that has stalled; panels b to d are unchanged in content. EPS output no longer draws partially transparent bands as solid. The files in `figures/` are drawn at the native width, at which no labels collide. No computation, source-data value or check changes (120 checks). The manuscript title changed with this release; earlier versions of the manuscript and preprint are titled "Catatonia recovery separates two intervention axes that constrain electroconvulsive therapy".
+
+**v3.4.2** adds the source-data workbook as a file (`source_data/Supplementary_Data_1.xlsx`), so that the data are archived with the code. The script, the figures and all 120 checks are those of v3.4.1.
 
 **v3.4.1** makes the intermittent-coupling self-check exact (41 of the 41 schedules whose duty-weighted mean differs from kappa_c follow the criterion; the one schedule with mean equal to kappa_c is recorded as the boundary case), 120 checks in all.
 

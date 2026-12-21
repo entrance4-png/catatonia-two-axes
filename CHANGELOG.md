@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.5.2 — 2026-12-21
+- Fig. 1a: the evidence Q is drawn as the fifth element of the loop, a box below the four tanks. An arrow from all four tanks carries the evidence accumulation (rate proportional to r0 r1 r2 r3, as in equation (2)), and a feedback arrow from the box lowers the threshold line. Q is not drawn as a fifth tank because it has its own law and is not fed through a coupling. Fig1 regenerated in figures/; the other figures are unchanged.
+- No computation, source-data value, tolerance or check outcome changes (120 self-checks).
+
+## v3.5.1 — 2026-12-21
+- Fig. 1a, label of the lowest line: "evidence Q gradually lowers the threshold" replaces "evidence Q lowers it while all four are full". By equation (2) the evidence accrues whenever the root is above the threshold and the product of the capacities is positive, faster at higher levels; it does not wait for every capacity to be full. Fig1 regenerated in figures/; the other figures are unchanged.
+- Fig. 1a, note under the left scene: "above it, its own pump fills it" replaces "above it, it fills itself", so that the picture carries the bistable law (a plain tank would only level).
+- No computation, source-data value, tolerance or check outcome changes (120 self-checks).
+
+## v3.5.0 — 2026-12-21
+- Fig. 1a redrawn. The model is shown as tanks and pipes in the two configurations the theorems address: nothing recovered (every capacity below the threshold; pipes only level the water, so only the input to the root starts a recovery) and a recovery that has stalled (the root restored, the next stage below even the lowest threshold until the coupling into it rises). The evidence coordinate appears as what lowers the threshold. Panels b, c and d are unchanged in content and source data and are laid out in one row.
+- EPS output (--print-figures): partially transparent colours are replaced by the opaque colour they show on white, because EPS has no transparency and such artists were written solid (the confidence band of Fig. 3a and the shaded intervals of Fig. 4a hid what lay on them). PNG and TIFF are unaffected.
+- figures/ regenerated at the native width (--width-mm 243.84), at which no labels collide.
+- The manuscript is retitled "Where electroconvulsive therapy acts in catatonia: two sites of action deduced from a model of ordered recovery" (formerly "Catatonia recovery separates two intervention axes that constrain electroconvulsive therapy"). The script header, README, CITATION.cff and the About sheet of source_data/Supplementary_Data_1.xlsx carry the new title; the data sheets are unchanged.
+- No computation, source-data value, tolerance or check outcome changes (120 self-checks).
+
 ## v3.4.2 — 2026-12-10
 - Added source_data/Supplementary_Data_1.xlsx, the source-data workbook written by the script (output two_axes_source_data.xlsx) and supplied with the manuscript as Supplementary Data 1, so that the source data are archived with the code.
 - The script (v3.4.1), the figures and all 120 self-checks are unchanged.

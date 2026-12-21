@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-catatonia_two_axes_reproduce.py  (v3.4.1)
+catatonia_two_axes_reproduce.py  (v3.5.2)
 
 Self-contained reproduction, figure and self-check script for
 
-    Catatonia recovery separates two intervention axes that constrain
-    electroconvulsive therapy
+    Where electroconvulsive therapy acts in catatonia: two sites of action
+    deduced from a model of ordered recovery
     Hiroki Saito
 
 Every numerical value printed in the manuscript is recomputed here and
@@ -100,6 +100,21 @@ v3.4.1 The intermittent-coupling check now asserts the count that the script
     the Supplementary Notes by title; reference numbers in comments and check
     names follow the manuscript (refs. 11 and 15).  120 checks in all (one replaced by
     four).  No other computation changes.
+v3.5.0 Figures only.  Fig. 1a draws the model as tanks and pipes in the two
+    configurations the theorems address (nothing recovered; a recovery that has
+    stalled); panels b to d are unchanged in content and are laid out in one row.
+    EPS output replaces partially transparent colours by the opaque colour they
+    show on white, since EPS has no transparency.  No computation, source-data
+    value, tolerance or check changes (120 checks).  The manuscript title in
+    this header follows the manuscript.
+v3.5.2 Fig. 1a only.  The evidence Q is drawn as a fifth element: a box fed by
+    all four tanks (rate proportional to the product of their levels) with a
+    feedback arrow to the threshold line.  No computation changes (120 checks).
+v3.5.1 Fig. 1a labels only.  The note names the pump that fills a tank above
+    the line (the bistable law).  The label of the lowest line no longer says that
+    the evidence rises only while all four tanks are full: by equation (2) it
+    accrues whenever the root is above the threshold and every capacity is
+    positive.  No computation, source-data value or check changes (120 checks).
 """
 
 from __future__ import annotations
@@ -1237,67 +1252,100 @@ def panel_label(ax, s, dx=-0.16, dy=1.06):
 
 
 def fig1(R, path="Fig1.png"):
-    fig = plt.figure(figsize=(9.6, 6.6))
-    gs = fig.add_gridspec(2, 2, hspace=0.42, wspace=0.28,
-                          left=0.09, right=0.97, top=0.94, bottom=0.09)
+    fig = plt.figure(figsize=(9.6, 8.0))
+    gs = fig.add_gridspec(2, 3, height_ratios=[1.22, 0.86], hspace=0.17, wspace=0.42,
+                          left=0.075, right=0.98, top=0.968, bottom=0.076)
 
-    # ---- a: the chain -------------------------------------------------------
-    ax = fig.add_subplot(gs[0, 0]); ax.axis("off")
-    panel_label(ax, "a", dx=-0.02, dy=1.02)
-    names = [r"$r_0$", r"$r_1$", r"$r_2$", r"$r_3$"]
+    # ---- a: the Saito Loop drawn as tanks and pipes -------------------------
+    # Each capacity is a tank; its level is r_k.  The line is the threshold
+    # a(Q): below it a tank drains to empty, above it the tank fills itself
+    # (the bistable law).  A pipe carries water from each tank to the next in
+    # proportion to the difference in level (diffusive coupling, kappa); the
+    # only tap is on the first tank (the input u to the root).  The evidence Q
+    # accrues once the first tank is above the line, whenever all four tanks
+    # hold some water (faster the fuller they are), and lowers the line.
+    # Q is the fifth domain and is not a tank: it has its own law, so it is
+    # drawn as a separate box fed by all four tanks together (rate proportional
+    # to the product of the levels) with a feedback arrow to the line.
+    ax = fig.add_subplot(gs[0, :]); ax.axis("off")
+    ax.set_xlim(0, 20); ax.set_ylim(-1.35, 7.2)
+    panel_label(ax, "a", dx=-0.035, dy=1.0)
+    WATER = "#BBD9EC"
+    tw, th, tg, yb = 1.20, 2.9, 0.70, 2.45          # tank width, height, gap, base
     sub = ["sensory", "policy", "motiv.", "fast vol."]
-    x0, y0, w, h, gap = 0.07, 0.60, 0.15, 0.16, 0.09
-    for i in range(4):
-        x = x0 + i * (w + gap)
-        ax.add_patch(Rectangle((x, y0), w, h, fill=False, lw=1.4,
-                               edgecolor=INK, transform=ax.transAxes))
-        ax.text(x + w / 2, y0 + h / 2, names[i], transform=ax.transAxes,
-                ha="center", va="center", fontsize=11)
-        ax.text(x + w / 2, y0 - 0.07, sub[i], transform=ax.transAxes,
-                ha="center", va="center", fontsize=8, color=MUTED)
-        if i < 3:
-            ax.annotate("", xy=(x + w + gap, y0 + h / 2), xytext=(x + w, y0 + h / 2),
-                        xycoords=ax.transAxes, textcoords=ax.transAxes,
-                        arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.6))
-            ax.text(x + w + gap / 2, y0 + h / 2 + 0.055, r"$\kappa$",
-                    transform=ax.transAxes, ha="center", fontsize=10, color=GREEN)
-    ax.annotate("", xy=(x0 + w / 2, y0 + h), xytext=(x0 + w / 2, y0 + h + 0.15),
-                xycoords=ax.transAxes, textcoords=ax.transAxes,
-                arrowprops=dict(arrowstyle="-|>", color=ORANGE, lw=1.8))
-    ax.text(x0 + w / 2 + 0.03, y0 + h + 0.15, r"$u(t)$  root excursion",
-            transform=ax.transAxes, ha="left", va="bottom", fontsize=9, color=ORANGE)
-    # the evidence coordinate closes the loop: it accrues only while every
-    # capacity is online and lowers the threshold of each
-    qw, qh = 0.30, 0.11
-    qx, qy = 0.5 - qw / 2, 0.30
-    qc = qy + qh / 2
-    ax.add_patch(Rectangle((qx, qy), qw, qh, fill=False, lw=1.4, ls="--",
-                           edgecolor=PINK, transform=ax.transAxes))
-    ax.text(0.5, qc, r"evidence $Q$", transform=ax.transAxes,
-            ha="center", va="center", fontsize=9, color=PINK)
-    xr = x0 + 3 * (w + gap) + w
-    kw = dict(transform=ax.transAxes, color=PINK, lw=1.4, clip_on=False, solid_capstyle="round")
-    ax.plot([xr, xr + 0.03, xr + 0.03], [y0 + h / 2, y0 + h / 2, qc], **kw)
-    ax.annotate("", xy=(qx + qw, qc), xytext=(xr + 0.03, qc),
-                xycoords=ax.transAxes, textcoords=ax.transAxes,
-                arrowprops=dict(arrowstyle="-|>", color=PINK, lw=1.4))
-    ax.plot([qx, x0 - 0.045, x0 - 0.045], [qc, qc, y0 + h / 2], **kw)
-    ax.annotate("", xy=(x0, y0 + h / 2), xytext=(x0 - 0.045, y0 + h / 2),
-                xycoords=ax.transAxes, textcoords=ax.transAxes,
-                arrowprops=dict(arrowstyle="-|>", color=PINK, lw=1.4))
-    ax.text((qx + qw + xr + 0.03) / 2, qc - 0.03, "accrues only while\nall are online",
-            transform=ax.transAxes, ha="center", va="top", fontsize=7, color=PINK)
-    ax.text((qx + x0 - 0.045) / 2, qc - 0.03, "lowers every\nthreshold",
-            transform=ax.transAxes, ha="center", va="top", fontsize=7, color=PINK)
-    ax.text(0.5, 0.075, r"crossing set by $u$   |   propagation set by $\kappa$",
-            transform=ax.transAxes, ha="center", va="center", fontsize=8.5, color=INK)
-    ax.text(0.5, -0.07,
-            "while every capacity is below threshold no non-negative\n"
-            "coupling can cross, on this or any other graph",
-            transform=ax.transAxes, ha="center", va="center", fontsize=7.5, color=MUTED, style="italic")
+    line_hi, line_lo = yb + A0 * th, yb + A1 * th   # threshold before / after consolidation
+
+    def scene(x0, levels, title, note, tap, weak=None, lowered=False):
+        xs = [x0 + i * (tw + tg) for i in range(4)]
+        mid = x0 + (4 * tw + 3 * tg) / 2
+        ax.text(mid, yb + th + 1.30, title, ha="center", va="bottom",
+                fontsize=9.5, fontweight="bold", color=INK)
+        for i, (x, lv) in enumerate(zip(xs, levels)):
+            ax.add_patch(Rectangle((x, yb), tw, lv * th, facecolor=WATER, edgecolor="none", zorder=1))
+            ax.plot([x, x, x + tw, x + tw], [yb + th, yb, yb, yb + th], color=INK, lw=1.4,
+                    solid_joinstyle="round", zorder=3)
+            ax.text(x + tw / 2, yb - 0.22, rf"$r_{i}$", ha="center", va="top", fontsize=10)
+            ax.text(x + tw / 2, yb - 0.74, sub[i], ha="center", va="top", fontsize=8, color=MUTED)
+            if i < 3:
+                lw_pipe = 2.0 if weak == i else 5.0
+                ax.annotate("", xy=(x + tw + tg, yb + 0.36), xytext=(x + tw, yb + 0.36),
+                            arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=lw_pipe,
+                                            shrinkA=0, shrinkB=0, mutation_scale=9), zorder=4)
+                ax.text(x + tw + tg / 2, yb + 0.68, r"$\kappa$", ha="center", va="bottom",
+                        fontsize=9.5, color=GREEN)
+        xl, xr = x0 - 0.25, x0 + 4 * tw + 3 * tg + 0.25
+        ax.plot([xl, xr], [line_hi, line_hi], color=INK, ls=":", lw=1.2, zorder=2)
+        if lowered:
+            ax.plot([xl, xr], [line_lo, line_lo], color=PINK, ls="--", lw=1.2, zorder=2)
+        if tap:
+            ax.annotate("", xy=(xs[0] + tw / 2, yb + th + 0.05), xytext=(xs[0] + tw / 2, yb + th + 0.95),
+                        arrowprops=dict(arrowstyle="-|>", color=ORANGE, lw=2.0, mutation_scale=12))
+            ax.text(xs[0] + tw / 2 + 0.25, yb + th + 0.52, r"input to the root, $u$",
+                    ha="left", va="center", fontsize=8.5, color=ORANGE)
+        # the fifth domain: evidence Q, fed by all four tanks, lowering the line
+        yq0, yq1, ybr = 0.10, 0.74, 1.30
+        ax.plot([xs[0], xs[0], xs[3] + tw, xs[3] + tw], [ybr + 0.12, ybr, ybr, ybr + 0.12],
+                color=PINK, lw=1.0, zorder=2)
+        ax.annotate("", xy=(mid, yq1 + 0.02), xytext=(mid, ybr),
+                    arrowprops=dict(arrowstyle="-|>", color=PINK, lw=1.4, mutation_scale=10,
+                                    shrinkA=0, shrinkB=0))
+        ax.text(mid + 0.18, (ybr + yq1) / 2, "evidence accumulation, rate " r"$\propto r_0 r_1 r_2 r_3$",
+                ha="left", va="center", fontsize=7.5, color=PINK)
+        ax.add_patch(Rectangle((xs[0], yq0), xs[3] + tw - xs[0], yq1 - yq0, facecolor="white",
+                               edgecolor=PINK, lw=1.3, zorder=3))
+        ax.text(mid, (yq0 + yq1) / 2, "evidence " r"$Q$" ":  the fifth domain (slow volatility)",
+                ha="center", va="center", fontsize=8.5, color=PINK, zorder=4)
+        xf = xl - 0.42
+        ax.plot([xs[0], xf, xf], [(yq0 + yq1) / 2, (yq0 + yq1) / 2, line_hi], color=PINK, lw=1.4,
+                solid_joinstyle="round", zorder=2)
+        ax.annotate("", xy=(xl, line_hi), xytext=(xf, line_hi),
+                    arrowprops=dict(arrowstyle="-|>", color=PINK, lw=1.4, mutation_scale=10,
+                                    shrinkA=0, shrinkB=0))
+        ax.text(xf - 0.16, (yq1 + line_hi) / 2 - 0.25, "lowers the threshold", rotation=90,
+                ha="right", va="center", fontsize=7.5, color=PINK)
+        ax.text(mid, yq0 - 0.26, note, ha="center", va="top", fontsize=8, color=INK, linespacing=1.3)
+        return xs, xr
+
+    xs1, xr1 = scene(1.20, [0.22, 0.22, 0.22, 0.22], "Nothing has recovered",
+                     "Below the line a tank drains; above it, its own pump fills it.\n"
+                     "Pipes only level the water, so no tank can rise above the fullest:\n"
+                     "only the tap on the first tank can start a recovery.", tap=True)
+    ax.text(xr1 + 0.10, line_hi, "threshold\n" r"$a(Q)$", ha="left", va="center", fontsize=8, color=INK,
+            linespacing=1.15)
+    xs2, xr2 = scene(10.95, [1.0, 0.07, 0.03, 0.01], "A recovery has stalled",
+                     "The first tank is full, but the next stays below the line,\n"
+                     r"even at its lowest, until the pipe into it is widened ($\kappa > a^2/4$)." "\n"
+                     "Filling the first tank further, or more evidence, does not help.",
+                     tap=False, weak=0, lowered=True)
+    ax.text(xr2 + 0.10, line_lo, "lowest line\n(" r"$Q$" " complete)",
+            ha="left", va="center", fontsize=7.5, color=PINK, linespacing=1.15)
+    ax.text(xs2[1] + tw / 2, yb + 1.22, "narrow\npipe", ha="center", va="center", fontsize=7.5,
+            color=GREEN, linespacing=1.1)
+    ax.annotate("", xy=(xs2[0] + tw + tg * 0.55, yb + 0.50), xytext=(xs2[1] + tw * 0.30, yb + 0.95),
+                arrowprops=dict(arrowstyle="-", color=GREEN, lw=0.8))
 
     # ---- b: running maximum -------------------------------------------------
-    ax = fig.add_subplot(gs[0, 1]); panel_label(ax, "b")
+    ax = fig.add_subplot(gs[1, 0]); panel_label(ax, "b", dx=-0.24)
     for (label, d), (c, ls) in zip(R["confinement_examples"].items(), SERIES):
         ax.plot(d["t"], d["running_max"], color=c, ls=ls, label=label)
     ax.axhline(A0, color=INK, ls=":", lw=1.2)
@@ -1312,7 +1360,7 @@ def fig1(R, path="Fig1.png"):
             transform=ax.transAxes, ha="right", fontsize=8, color=INK)
 
     # ---- c: pulse grid ------------------------------------------------------
-    ax = fig.add_subplot(gs[1, 0]); panel_label(ax, "c")
+    ax = fig.add_subplot(gs[1, 1]); panel_label(ax, "c", dx=-0.24)
     taus = [row["tau"] for row in R["pulse"]["rows"]]
     for i, row in enumerate(R["pulse"]["rows"]):
         for cell in row["cells"]:
@@ -1321,19 +1369,18 @@ def fig1(R, path="Fig1.png"):
                     color=BLUE if cell["converted"] else ORANGE,
                     ms=6 if cell["converted"] else 7, mew=1.8, ls="none")
     ax.axvline(A0, color=INK, ls=":", lw=1.2)
-    ax.text(A0 - 0.008, 2.6, r"$a_0 = 0.60$", rotation=90, ha="right", va="center",
-            fontsize=8)
+    ax.text(A0 + 0.012, -0.5, r"$a_0 = 0.60$", ha="left", va="center", fontsize=8)
     ax.set_yticks(range(len(taus)))
     ax.set_yticklabels([rf"$\tau = {t:g}$" for t in taus])
-    ax.set_ylim(-0.8, len(taus) - 0.4)
-    ax.set_xlabel(r"root value at the end of the pulse,  $r_0(\tau)$")
+    ax.set_ylim(-0.8, len(taus) + 0.15)
+    ax.set_xlabel("root value at the end\n" r"of the pulse,  $r_0(\tau)$")
     ax.set_ylabel("pulse duration")
     ax.plot([], [], "o", color=BLUE, ms=6, label="recovers")
     ax.plot([], [], "x", color=ORANGE, ms=7, mew=1.8, label="collapses")
-    ax.legend(loc="lower right", ncol=2, handletextpad=0.3, columnspacing=1.0)
+    ax.legend(loc="upper center", ncol=2, handletextpad=0.3, columnspacing=1.0)
 
     # ---- d: propagation is set by the coupling ------------------------------
-    ax = fig.add_subplot(gs[1, 1]); panel_label(ax, "d")
+    ax = fig.add_subplot(gs[1, 2]); panel_label(ax, "d", dx=-0.24)
     s = R["propagation_sweep"]
     ax.plot(s["kappa"], s["r3"], color=BLUE, ls="-", label=r"$r_3$")
     ax.plot(s["kappa"], s["r1"], color=ORANGE, ls="--", marker="o", ms=3,
@@ -1343,12 +1390,12 @@ def fig1(R, path="Fig1.png"):
             ha="right", fontsize=8)
     ax.set_xscale("log"); ax.set_xlabel(r"coupling  $\kappa$")
     ax.set_ylabel("final state after the crossing")
-    ax.text(0.03, 0.97, "root crossed at $v = 0.65$ in every run",
-            transform=ax.transAxes, va="top", fontsize=8.5, color=INK)
-    ax.text(0.03, 0.88, f"boundary located at "
+    ax.text(0.03, 0.80, "root crossed at\n$v = 0.65$ in every run",
+            transform=ax.transAxes, va="top", fontsize=8, color=INK)
+    ax.text(0.03, 0.62, f"boundary located\nat "
             f"{R['branch']['propagation_boundary_a0']:.5f}",
-            transform=ax.transAxes, va="top", fontsize=8.5, color=MUTED)
-    ax.text(0.965, 0.93, r"$r_3$", transform=ax.transAxes, color=BLUE, fontsize=9,
+            transform=ax.transAxes, va="top", fontsize=8, color=MUTED)
+    ax.text(0.965, 0.985, r"$r_3$", transform=ax.transAxes, color=BLUE, fontsize=9,
             ha="right", va="center")
     ax.text(0.05, 0.13, r"$r_1$", transform=ax.transAxes, color=ORANGE, fontsize=9)
     ax.set_ylim(-0.05, 1.12)
@@ -2046,6 +2093,45 @@ def self_check(R):
 # ----------------------------------------------------------------------------
 #  Print formats (--print-figures)
 # ----------------------------------------------------------------------------
+def _flatten_alpha(fig):
+    """Replace every partially transparent colour by the opaque colour it shows on white.
+
+    EPS has no transparency, and a partially transparent artist is written
+    fully opaque, so a 12 per cent band would be drawn solid and hide what
+    lies on it.  c' = alpha * c + (1 - alpha) is what the PNG and TIFF show.
+    """
+    from matplotlib import colors as mc
+    from matplotlib.collections import Collection
+    from matplotlib.patches import Patch
+    from matplotlib.lines import Line2D
+
+    def flat(rgba):
+        rgba = np.atleast_2d(np.asarray(rgba, float)).copy()
+        al = rgba[:, 3:4]
+        rgba[:, :3] = al * rgba[:, :3] + (1 - al)
+        rgba[:, 3] = np.where(rgba[:, 3] > 0, 1.0, 0.0)
+        return rgba
+
+    for art in fig.findobj():
+        if isinstance(art, Collection):
+            fc, ec = art.get_facecolor(), art.get_edgecolor()
+            if (len(fc) and np.any((fc[:, 3] > 0) & (fc[:, 3] < 1))) or \
+               (len(ec) and np.any((ec[:, 3] > 0) & (ec[:, 3] < 1))):
+                art.set_alpha(None)
+                if len(fc): art.set_facecolor(flat(fc))
+                if len(ec): art.set_edgecolor(flat(ec))
+        elif isinstance(art, Patch):
+            fc, ec = mc.to_rgba(art.get_facecolor()), mc.to_rgba(art.get_edgecolor())
+            if 0 < fc[3] < 1 or 0 < ec[3] < 1:
+                art.set_alpha(None)
+                art.set_facecolor(tuple(flat(fc)[0])); art.set_edgecolor(tuple(flat(ec)[0]))
+        elif isinstance(art, Line2D):
+            al = art.get_alpha()
+            if al is not None and 0 < al < 1:
+                c = flat(mc.to_rgba(art.get_color(), al))[0]
+                art.set_alpha(None); art.set_color(tuple(c))
+
+
 def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
                         formats=("eps", "tiff", "png")):
     """Redraw Fig1 ... Fig4, FigS1 and FigS2 in print formats (EPS with embedded fonts, TIFF, PNG).
@@ -2089,6 +2175,8 @@ def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
     # reduced printed width; keep the major labels only.
     _savefig = matplotlib.figure.Figure.savefig
     def savefig(self, *a, **k):
+        if a and str(a[0]).lower().endswith(".eps"):
+            _flatten_alpha(self)
         for ax in self.axes:
             for axis, sc in ((ax.xaxis, ax.get_xscale()), (ax.yaxis, ax.get_yscale())):
                 if sc == "log":
