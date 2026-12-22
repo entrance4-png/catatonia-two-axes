@@ -16,7 +16,7 @@ there: a0 = 0.60, a1 = 0.15, p = 2, eps = 0.02, rho = 1, kappa = 0.6.
 
 | File | What it is |
 |---|---|
-| `catatonia_two_axes_reproduce.py` | One self-contained script (v3.5.2): every reported value, the self-check of each against the printed value (120 checks), the four figures and two supplementary figures, the source-data workbook and the secondary analysis of published aggregate data. No inputs. With `--print-figures` it redraws Fig1–Fig4, FigS1 and FigS2 from `two_axes_results.json` in print formats (EPS with embedded fonts, TIFF at 600 dpi, PNG) at a stated printed width, with lower-case panel labels; `--width-mm`, `--dpi`, `--font` and `--formats` are options. |
+| `catatonia_two_axes_reproduce.py` | One self-contained script (v3.6.0): the numerical results, 165 self-checks of recomputed values against the printed ones, the four figures and two supplementary figures, the source-data workbook and the secondary analysis of published aggregate data. No inputs. With `--print-figures` it redraws Fig1–Fig4, FigS1 and FigS2 from `two_axes_results.json` in print formats (EPS with embedded fonts, TIFF at 600 dpi, PNG) at a stated printed width, with lower-case panel labels; `--width-mm`, `--dpi`, `--font` and `--formats` are options. |
 | `figures/` | Fig1–Fig4, FigS1 and FigS2 as EPS, TIFF (600 dpi) and PNG (300 dpi), drawn at the native width of the figure functions (`--print-figures --width-mm 243.84`). |
 | `source_data/Supplementary_Data_1.xlsx` | The source-data workbook written by the script (its output `two_axes_source_data.xlsx`), as supplied with the manuscript as Supplementary Data 1: one sheet per panel of Fig1–Fig4, FigS1 and FigS2. |
 
@@ -29,7 +29,7 @@ python3 catatonia_two_axes_reproduce.py --quick    # reduced sample sizes, same 
 python3 catatonia_two_axes_reproduce.py --print-figures   # print-format figure files from two_axes_results.json
 ```
 
-The full run prints a self-check table of 120 lines; every line must read `OK`.
+The full run prints a self-check table of 165 lines; every line must read `OK`.
 The `--quick` run reduces sample sizes and may miss one or two of the
 regression-based checks by design.
 
@@ -41,7 +41,9 @@ decimals, against the exact value a0^2/4 = 0.09.
 
 ## Versions
 
-**v3.5.2** (this release) redraws Fig. 1a with the evidence Q as a fifth element: a box fed by all four tanks, at a rate proportional to the product of their levels, with a feedback arrow to the threshold line. Nothing else changes.
+**v3.6.0** (this release) corrects one numerical error in a figure and adds computations that the Supplementary Information reports and earlier releases did not contain. The low root of the stage-wise quadratic is now evaluated in its rationalised form: the direct difference lost precision at small coupling, so the left end of the inset of Fig. 2a, and the closed-form and percentage columns of sheet Fig2a, were wrong there (at kappa = 1e-6 the departure of r3 is +0.00133%, not -1.64%). The values printed in the text (2.0% and 4.0% at kappa = 0.003) are unchanged. The confinement check now tests the rise of the running maximum itself; the earlier form could not fail. Crossing times in Supplementary Fig. S2d are located by root finding (0.31 and 0.65; the grid gave 0.66). Section 17 (`run_v36_additions`) adds the starting condition of prediction 1, the margin of Lemma 1, the low-branch condition of Proposition 9, the fixed threshold against the full system, the confined regime to 5e10 time units, stage-wise completion for five coupling vectors, and the secondary analysis without either of two reports that may overlap. 165 checks. Propositions 7 to 10 of earlier versions are now numbered 6 to 9, and Remark 2 is Remark 1; the entries below keep the earlier numbers.
+
+**v3.5.2** redraws Fig. 1a with the evidence Q as a fifth element: a box fed by all four tanks, at a rate proportional to the product of their levels, with a feedback arrow to the threshold line. Nothing else changes.
 
 **v3.5.1** corrects two labels in Fig. 1a: a tank above the line is filled by its own pump, and the evidence lowers the threshold gradually, and accrues whenever the root is above the threshold and every capacity is positive, not only when all are full. Nothing else changes.
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.6.0 — 2026-12-22
+- Corrected: `branch_closed_form` and the first stage of `branch_exact` evaluate the low root as 2 kappa s / (a + sqrt(a^2 - 4 kappa s)). The direct difference cancelled at small coupling; at kappa = 1e-6 the departure of r3 from the exact profile is +0.00133%, not -1.64%. Fig. 2a (inset) and sheet Fig2a are regenerated. Values printed in the text are unchanged.
+- Corrected: the self-check "largest rise of running max" compared min(rise, 0) with 0 and could not fail; it now compares the rise. The rise is 1.1e-16.
+- Corrected: `run_staircase` locates crossings by root finding. The grid search returned 0 for the third stage in the JSON output and 0.66 for the second (now 1 and 0.65).
+- Added section 17 (`run_v36_additions`): recovery depth against pulse amplitude from collapsed and non-collapsed starts (Table 2, prediction 1); field bound, admissible eta and crossing times of Lemma 1 (eta below 0.235 at kappa = 0.20); the condition x1^2 < kappa_1 of Proposition 9(iii)(a); full system against fixed threshold at kappa = 0.085; confined regime to 5e10 time units; fifteen stage-wise completions for five coupling vectors; root boundary at three couplings; additive drives from the collapsed corner; the regression without Tibrewal 2010 or Narayanaswamy 2012. Three arrest vectors with a coupling within 0.001 of the boundary added to `run_unequal`.
+- Figure labels: Fig. 2a inset, Fig. S2a formula, Fig. 2b annotation, Fig. 4b and S1b legends moved off the data; ordinate of Fig. S2c names the negative local slope. Fig. 1 and Fig. 3 are unchanged.
+- Statement numbers follow the manuscript: Propositions 7 to 10 of earlier versions are now 6 to 9 and Remark 2 is Remark 1. Entries below keep the earlier numbers.
+- 165 self-checks (45 added).
+
 ## v3.5.2 — 2026-12-21
 - Fig. 1a: the evidence Q is drawn as the fifth element of the loop, a box below the four tanks. An arrow from all four tanks carries the evidence accumulation (rate proportional to r0 r1 r2 r3, as in equation (2)), and a feedback arrow from the box lowers the threshold line. Q is not drawn as a fifth tank because it has its own law and is not fed through a coupling. Fig1 regenerated in figures/; the other figures are unchanged.
 - No computation, source-data value, tolerance or check outcome changes (120 self-checks).

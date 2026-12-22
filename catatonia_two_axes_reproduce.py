@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-catatonia_two_axes_reproduce.py  (v3.5.2)
+catatonia_two_axes_reproduce.py  (v3.6.0)
 
 Self-contained reproduction, figure and self-check script for
 
@@ -9,18 +9,18 @@ Self-contained reproduction, figure and self-check script for
     deduced from a model of ordered recovery
     Hiroki Saito
 
-Every numerical value printed in the manuscript is recomputed here and
-checked against the value as printed (120 checks).  The script also carries the
-secondary analysis of published aggregate data, draws the four figures and two supplementary figures and
-writes their source data.  It has no inputs.
+The script recomputes the numerical results of the manuscript, compares them with
+the values as printed (165 internal checks), carries the
+secondary analysis of published aggregate data, draws the four figures and two
+supplementary figures and writes their source data.  It has no inputs.
 
 Version history
 ---------------
 v1  preprint version (PsyArXiv d6knq): computations, figures, source data,
     and the preprint text with its formatting audit.
 v2  section 13 added (run_review_additions): the initial-condition example of
-    Remark 2, the passage-time constant of Proposition 8(ii), and the exact
-    two-stage inversion of Proposition 9 with its sensitivity, each self-checked.
+    Remark 1, the passage-time constant of Proposition 7(ii), and the exact
+    two-stage inversion of Proposition 8 with its sensitivity, each self-checked.
 v3  the preprint text, its audit and the docx renderer were removed; the
     manuscript is maintained separately and is not kept with the code.
     Computations, figures and checks are unchanged from v2.
@@ -115,12 +115,30 @@ v3.5.1 Fig. 1a labels only.  The note names the pump that fills a tank above
     the evidence rises only while all four tanks are full: by equation (2) it
     accrues whenever the root is above the threshold and every capacity is
     positive.  No computation, source-data value or check changes (120 checks).
+v3.6.0 Corrections and additions (section 17, run_v36_additions).
+    Corrected: the low root of the stage-wise quadratic is evaluated in its
+    rationalised form, because the direct difference loses precision at small
+    coupling (left end of Fig. 2a and its source data); the confinement check now
+    compares the largest rise of the running maximum itself with the tolerance;
+    crossing times in run_staircase are located by root finding, not on a grid.
+    Added: dependence of recovery depth on pulse amplitude when a downstream
+    stage does not start collapsed (Table 2, prediction 1); the margin of
+    Lemma 1; arrest depth with a coupling within 0.001 of the boundary; the
+    threshold fall that does and does not reproduce a low rest point
+    (Proposition 9(iii)(a)); fixed threshold against the full system; the
+    confined regime to 5e10 time units; stage-wise completion for five coupling
+    vectors; the root boundary at three couplings; the linear and sigmoidal
+    additive drives from the collapsed corner; the secondary analysis without
+    either of two reports that may overlap.  Labels of Figs. 2a, 2b, 4b, S1b and
+    S2c changed.
+    Propositions 7 to 10 of earlier versions are now 6 to 9 and Remark 2 is Remark 1,
+    here and in the version notes above.
 """
 
 from __future__ import annotations
 import argparse, json, math, re, sys, time
 import numpy as np
-from scipy.integrate import solve_ivp
+from scipy.integrate import quad, solve_ivp
 from scipy.optimize import brentq
 
 # ----------------------------------------------------------------------------
@@ -319,12 +337,17 @@ def run_pulse_sweep():
 # ----------------------------------------------------------------------------
 # 3.  Exact partial branch, kappa_c, stage-wise closed form
 # ----------------------------------------------------------------------------
+def low_root(a, kappa, s=1.0):
+    """Smaller root of x^2 - a x + kappa s = 0, in the form that does not cancel."""
+    return 2.0 * kappa * s / (a + math.sqrt(max(a * a - 4.0 * kappa * s, 0.0)))
+
+
 def branch_exact(kappa, a, n=4):
     """Exact partial equilibrium with the root held at 1."""
     disc = a * a - 4.0 * kappa
     if disc < 0:
         return None
-    r = [1.0, 0.5 * (a - math.sqrt(disc))]
+    r = [1.0, low_root(a, kappa)]
     for k in range(2, n):
         prev = r[-1]
         if prev <= 0.0:            # underflow far down a long weakly coupled chain
@@ -338,11 +361,9 @@ def branch_exact(kappa, a, n=4):
 
 
 def branch_closed_form(kappa, a, n=4):
-    r = [1.0, 0.5 * (a - math.sqrt(max(a * a - 4 * kappa, 0.0)))]
-    for k in range(2, n):
-        prev = r[-1]
-        disc = a * a - 4 * kappa * prev
-        r.append(0.5 * (a - math.sqrt(disc)))
+    r = [1.0]
+    for k in range(1, n):
+        r.append(low_root(a, kappa, r[-1]))
     return r
 
 
@@ -405,7 +426,8 @@ def run_unequal():
             else: lo = m
         bounds.append(0.5 * (lo + hi))
     vectors = [[0.5, 0.05, 0.02], [0.5, 0.02, 0.05], [0.2, 0.08, 0.03],
-               [0.3, 0.04, 0.07], [0.5, 0.06, 0.015], [0.2, 0.2, 0.05], [0.05, 0.2, 0.2]]
+               [0.3, 0.04, 0.07], [0.5, 0.06, 0.015], [0.2, 0.2, 0.05], [0.05, 0.2, 0.2],
+               [0.2, 0.0895, 0.2], [0.2, 0.0905, 0.2], [0.0905, 0.2, 0.0895]]
     depth_ok = True
     depths = []
     for kv in vectors:
@@ -791,8 +813,8 @@ def collapse_final(kappa, a, T=1e5):
 
 # ----------------------------------------------------------------------------
 # 13. Checks added in v2
-#     Theorem 3 initial condition, Proposition 8(ii) passage time, and the
-#     exact two-stage inversion of Proposition 9 with its conditioning.
+#     Theorem 3 initial condition, Proposition 7(ii) passage time, and the
+#     exact two-stage inversion of Proposition 8 with its conditioning.
 # ----------------------------------------------------------------------------
 def run_withdrawal():
     """Corollary 1 (withdrawal criterion).  An arrested stage x with its
@@ -931,7 +953,7 @@ def run_coupling_identification():
 
 def run_review_additions():
     out = {}
-    # (a) Theorem 3 / Remark 2: at subcritical coupling a stage started above
+    # (a) Theorem 3 / Remark 1: at subcritical coupling a stage started above
     #     its unstable rest point recovers; started below it, it does not.
     a, kappa = A0, 0.01
     disc = a * a - 4.0 * kappa
@@ -945,7 +967,7 @@ def run_review_additions():
     out["remark2_final_from_0.59"] = final(0.59)   # above r_plus: stage 1 recovers, stage 2 arrests
     out["remark2_final_from_0.57"] = final(0.57)   # below r_plus: nothing recovers
     out["remark2_final_from_0.00"] = final(0.00)   # collapsed start of Theorem 3
-    # (b) Proposition 8(ii): passage time of the first stage through the fold,
+    # (b) Proposition 7(ii): passage time of the first stage through the fold,
     #     root held at 1, from r1 = 0 to r1 = a, against pi / ((1 - a/2) sqrt(delta)).
     a = A1; kc = a * a / 4
     rows = []
@@ -958,7 +980,7 @@ def run_review_additions():
         T = float(s.t_events[0][0]); pred = math.pi / ((1.0 - a / 2) * math.sqrt(delta))
         rows.append(dict(delta=delta, T=T, predicted=pred, ratio=T / pred, excess_time=T - pred))
     out["passage_time"] = rows
-    # (c) Proposition 9: exact two-stage inversion on the true branch (equal
+    # (c) Proposition 8: exact two-stage inversion on the true branch (equal
     #     coupling), its recovered threshold, and its sensitivity to 1% errors.
     kappa = 0.003
     r = branch_exact(kappa, a)
@@ -974,6 +996,112 @@ def run_review_additions():
     r1e = r1 * 1.01; a_e = a_two_stage(r1e, r2)
     out["two_stage_sens_r1_1pct_a"] = rel(a_e, a); out["two_stage_sens_r1_1pct_kappa"] = rel(a_e * r1e - r1e ** 2, kappa)
     out["first_stage_sens_r1_1pct_kappa"] = rel(a * r1e - r1e ** 2, kappa)
+    return out
+
+
+def run_v36_additions(quick=False):
+    """Section 17: computations added in v3.6.0."""
+    out = {}
+    # Table 2, prediction 1.  Same threshold, coupling, pulse duration and start;
+    # only the amplitude differs.  Depth is the same from a collapsed downstream
+    # start and need not be from any other.
+    def after_pulse(A, y0, tau=0.5, kappa=0.085):
+        rhs = lambda t, r, u: chain_rhs(t, r, kappa, A0) + np.array([u, 0.0, 0.0, 0.0])
+        on = solve_ivp(rhs, [0, tau], y0, args=(A,), method="LSODA", rtol=RTOL, atol=ATOL)
+        off = solve_ivp(rhs, [0, 1000.0], on.y[:, -1], args=(0.0,), method="LSODA",
+                        rtol=RTOL, atol=ATOL)
+        return dict(r0_at_tau=float(on.y[0, -1]), final=off.y[:, -1].tolist())
+    out["amplitude"] = {f"r1(0)={r1},A={A}": after_pulse(A, [0.5, r1, 0.0, 0.0])
+                        for r1 in (0.0, 0.5) for A in (0.25, 0.50)}
+    # Lemma 1: field bound on [0, theta], admissible eta, crossing time at eta = mu/(2 kappa)
+    rows = []
+    theta = 0.9
+    for kappa in (0.0901, 0.095, 0.12, 0.20):
+        f = lambda x: (1 - x) * (x * x - A0 * x + kappa)
+        crit = [z.real for z in np.roots([-3.0, 2 * (1 + A0), -(A0 + kappa)])
+                if abs(z.imag) < 1e-12 and 0 < z.real < theta]
+        mu = min(f(x) for x in [0.0, theta] + crit)
+        T, _ = quad(lambda x: 1.0 / (f(x) - mu / 2), 0.0, A0, limit=400,
+                    points=[A0 / 2])
+        rows.append(dict(kappa=kappa, mu=float(mu), eta_max=float(mu / kappa),
+                         crossing_time=float(T), bound=float(theta / (mu / 2))))
+    out["lemma1"] = rows
+    # Proposition 9(iii)(a): the fall that would move the rest point from x0 to x1
+    # at fixed coupling puts x1 on the low branch only if x1^2 < kappa_1.
+    a, k1, x0 = A0, 0.05, 0.10
+    rows = []
+    for x1 in (0.15, 0.25):
+        fall = (x1 - x0) * (a - x0 - x1) / x1
+        rows.append(dict(x1=x1, fall=fall, low_root=low_root(a - fall, k1),
+                         on_low_branch=bool(x1 * x1 < k1)))
+    out["threshold_fall"] = rows
+    # fixed threshold against the full system at kappa = 0.085
+    s = solve_ivp(full_rhs, [0, 3e4], [0.61, 0, 0, 0, 0], args=(0.085, S_NARROW),
+                  method="LSODA", rtol=RTOL, atol=ATOL).y[:, -1]
+    out["full_vs_fixed"] = dict(full=s.tolist(), fixed_r1=branch_exact(0.085, A0)[1])
+    # confined regime, full system, kappa = 0.003 < a1^2/4
+    y0 = branch_exact(0.003, A0) + [0.0]
+    s = solve_ivp(full_rhs, [0, 5e10], y0, args=(0.003, S_NARROW), method="LSODA",
+                  rtol=RTOL, atol=1e-16).y[:, -1]
+    out["confined"] = dict(r1_start=y0[1], r1_end=float(s[1]), Q_end=float(s[4]),
+                           r1_at_full_evidence=branch_exact(0.003, A1)[1])
+    # stage-wise completion in the intermediate band, one coupling per stage
+    def rhs(t, y, kv):
+        r = np.clip(y[:4], 0.0, 1.0); Q = min(max(y[4], 0.0), 1.0)
+        aq = a_of_Q(Q); z = r[0] - aq
+        o = np.zeros(5); o[0] = g(r[0], aq)
+        for k in range(1, 4):
+            o[k] = g(r[k], aq) + kv[k - 1] * (r[k - 1] - r[k])
+        o[4] = EPS * (chi_plus(z, S_NARROW) * float(np.prod(r)) * (1 - Q)
+                      - RHO * chi_minus(z, S_NARROW) * Q)
+        return o
+    rows = []
+    for kv in ([0.05, 0.05, 0.05], [0.08, 0.05, 0.03], [0.03, 0.05, 0.08],
+               [0.05, 0.02, 0.08], [0.08, 0.08, 0.02]):
+        r = [1.0, low_root(A0, kv[0])]
+        for k in kv[1:]:
+            prev = r[-1]
+            r.append(brentq(lambda x: x * (1 - x) * (x - A0) + k * (prev - x),
+                            0.0, A0, xtol=1e-17, rtol=8.9e-16))
+        evs = []
+        for j in (1, 2, 3):
+            def ev(t, y, kv_, j=j):
+                return y[j] - a_of_Q(min(max(y[4], 0.0), 1.0))
+            ev.direction = 1; ev.terminal = (j == 3); evs.append(ev)
+        s = solve_ivp(rhs, [0, 1e12], r + [0.0], args=(kv,), method="LSODA",
+                      rtol=RTOL, atol=1e-14, events=evs)
+        T = [float(e[0]) for e in s.t_events]; Q = [float(y[0][4]) for y in s.y_events]
+        level = np.maximum.accumulate([Q_star(k) for k in kv])
+        rows.append(dict(kappa=kv, time=T, Q=Q, running_max_Q_star=level.tolist(),
+                         excess=(np.array(Q) - level).tolist(),
+                         gap_percent=[100 * (T[i + 1] - T[i]) / T[i] for i in (0, 1)]))
+    out["stagewise"] = rows
+    # the root boundary with no input, at three couplings
+    bounds = {}
+    for kappa in (0.05, 0.2, KAPPA_REF):
+        def root_recovers(v):
+            return solve_ivp(chain_rhs, [0, 4000.0], [v, 0, 0, 0], args=(kappa, A0),
+                             method="LSODA", rtol=RTOL, atol=ATOL).y[0, -1] > 0.5
+        lo, hi = 0.3, 0.9
+        for _ in range(60):
+            m = 0.5 * (lo + hi)
+            if root_recovers(m): hi = m
+            else: lo = m
+        bounds[kappa] = 0.5 * (lo + hi)
+    out["root_boundary"] = bounds
+    # additive drive along the chain from the fully collapsed corner at w = 100
+    out["additive_collapsed"] = {
+        name: additive_run(100.0, S, "chain", [0.0] * 4).tolist()
+        for name, S in (("linear", S_lin), ("sigmoidal", S_sig))}
+    # two reports that may include overlapping patients
+    from scipy import stats
+    names = ("Tibrewal 2010", "Narayanaswamy 2012")
+    rows = [r for r in BOT_T1 if r[1] >= MIN_N and r[3] and r[4] is not None]
+    out["overlap"] = {}
+    for drop in names:
+        kept = [r for r in rows if r[0] != drop]
+        lr = stats.linregress(np.log([r[2] for r in kept]), [r[4] / r[3] for r in kept])
+        out["overlap"][drop] = dict(n=len(kept), slope=float(lr.slope), p=float(lr.pvalue))
     return out
 
 
@@ -1210,11 +1338,13 @@ def run_staircase(excess=0.05):
     t = np.linspace(0, T, 4001)
     Y = sol.sol(t)
     cross = []
-    for k in range(3):
-        i = np.argmax(Y[k] >= a)
-        j = np.argmax(Y[k] >= 0.9)
-        cross.append(dict(stage=k + 1, cross_fraction=float(t[i] / T),
-                          reach09_fraction=float(t[j] / T) if Y[k].max() >= 0.9 else None))
+    for k in range(3):             # every stage rises monotonically
+        def when(level):
+            return brentq(lambda s_: sol.sol(s_)[k] - level, 0.0, T, xtol=1e-9 * T)
+        # the third stage defines the escape time, so it crosses at T
+        cross.append(dict(stage=k + 1,
+                          cross_fraction=1.0 if k == 2 else float(when(a) / T),
+                          reach09_fraction=float(when(0.9) / T) if Y[k][-1] >= 0.9 else None))
     return dict(escape_time=T, t_over_T=(t / T).tolist(), Y=Y.tolist(),
                 a=a, crossings=cross)
 
@@ -1432,7 +1562,9 @@ def fig2(R, path="Fig2.png"):
         axi.plot(ks, err[:, j], color=c, ls=ls, lw=1.2)
     axi.set_title("% above exact", fontsize=7, pad=2)
     axi.tick_params(labelsize=6); axi.set_xticks([])
-    axi.text(0.03, 0.16, r"$r_1$: 0", transform=axi.transAxes, fontsize=6, color=BLUE)
+    axi.text(0.97, 0.05, r"$r_1$: 0", transform=axi.transAxes, fontsize=6, color=BLUE,
+             ha="right", va="bottom")
+    axi.set_ylim(-2.2, 8.2)
 
     # ---- b: three regimes ---------------------------------------------------
     ax = fig.add_subplot(gs[0, 1]); panel_label(ax, "b", dx=-0.24)
@@ -1452,9 +1584,9 @@ def fig2(R, path="Fig2.png"):
             fontsize=8)
     ax.text(0.16, 0.55, "stalls, completes later", transform=ax.transAxes, fontsize=8)
     ax.text(0.55, 0.035, "confined to the branch", transform=ax.transAxes, fontsize=8)
-    ax.annotate(r"$\kappa_c(a) = a^2/4$,  read across: $Q^{*}(\kappa)$",
-                xy=(2 * math.sqrt(0.05), 0.05), xytext=(0.20, 0.30),
-                textcoords="axes fraction", fontsize=8,
+    ax.annotate("$\\kappa_c(a) = a^2/4$,\nread across: $Q^{*}(\\kappa)$",
+                xy=(2 * math.sqrt(0.05), 0.05), xytext=(0.52, 0.20),
+                textcoords="axes fraction", fontsize=7.5,
                 arrowprops=dict(arrowstyle="-", color=INK, lw=0.8))
     axt = ax.secondary_xaxis("top", functions=(
         lambda x: ((A0 - np.clip(x, A1, A0)) / (A0 - A1)) ** (1 / P_EXP),
@@ -1522,7 +1654,7 @@ def figS1(R, path="FigS1.png"):
         ax.plot(d["t"], d["fraction"], color=c, ls=ls,
                 label=rf"$\sigma = {float(sig):g}$")
     ax.set_xlabel("time"); ax.set_ylabel("fraction still on the branch")
-    ax.set_ylim(-0.02, 1.08); ax.legend(loc="lower left", bbox_to_anchor=(0.02, 0.14))
+    ax.set_ylim(-0.02, 1.08); ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.60))
     ax.text(0.03, 0.06, f"barrier {nc['barrier']:.1e} at "
             r"$\kappa = 0.003$", transform=ax.transAxes, fontsize=8, color=MUTED)
 
@@ -1561,7 +1693,7 @@ def figS2(R, path="FigS2.png"):
     ax.plot(f, (kc - (1 - f) * kbase) / f, color=INK, lw=1.5)
     ax.set_yscale("log"); ax.set_xlabel(r"duty fraction  $f$")
     ax.set_ylabel(r"elevated coupling  $\kappa_{\mathrm{high}}$")
-    ax.text(0.42, 0.80, r"$f\kappa_{\mathrm{high}} + (1-f)\kappa_{\mathrm{low}} = \kappa_c$",
+    ax.text(0.36, 0.853, r"$f\kappa_{\mathrm{high}} + (1-f)\kappa_{\mathrm{low}} = \kappa_c$",
             transform=ax.transAxes, fontsize=9)
     ax.plot([], [], "o", color=BLUE, ms=6, label="escape")
     ax.plot([], [], "x", color=ORANGE, ms=7, mew=1.8, label="no escape")
@@ -1598,8 +1730,8 @@ def figS2(R, path="FigS2.png"):
     ax.text(mid.min() * 1.15, 0.503, "1/2", fontsize=8)
     ax.set_xscale("log")
     ax.set_xlabel(r"excess  $(\kappa - \kappa_c)/\kappa_c$")
-    ax.set_ylabel("local slope of  log T  vs  log excess")
-    ax.text(0.05, 0.20, f"slope {e['local_slope_smallest']:.4f} at the smallest excess",
+    ax.set_ylabel(r"$-\Delta\,\log T\;/\;\Delta\,\log$ excess")
+    ax.text(0.05, 0.20, f"exponent {e['local_slope_smallest']:.4f} at the smallest excess",
             transform=ax.transAxes, fontsize=8)
     axi = ax.inset_axes([0.16, 0.62, 0.52, 0.34])
     fe = R["full_exponents"]
@@ -1808,7 +1940,8 @@ def fig4(R, path="Fig4.png"):
     ax.set_xlim(0, T[-1]); ax.set_ylim(-0.03, 1.05)
     ax.set_xlabel("duration of the raised coupling, $T$")
     ax.set_ylabel("stage long after withdrawal")
-    ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.36), fontsize=7.5)
+    ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.36), fontsize=7.5,
+              frameon=True, framealpha=1.0, facecolor="white", edgecolor="none")
 
     ax = fig.add_subplot(gs[0, 2]); panel_label(ax, "c", dx=-0.22)
     cr = W["critical"]
@@ -1930,19 +2063,19 @@ def self_check(R):
     print("\n=== self-check against the printed values ===")
     check("kappa_c at consolidated evidence (a1^2/4)", R["branch"]["kappa_c_a1"], 0.005625, 1e-12)
     A = R["review_additions"]
-    check("Remark 2: unstable rest point r+ at kappa=0.01 (printed 0.5828)", A["remark2_r_plus"], 0.5828, 5e-5)
-    check("Remark 2: stage 1 from 0.59 recovers (printed 1)", A["remark2_final_from_0.59"][1], 1.0, 1e-3)
-    check("Remark 2: stage 2 from 0.59 arrests below a (printed below 0.60)", float(A["remark2_final_from_0.59"][2] < A0), 1.0, 0)
-    check("Remark 2: stage 1 from 0.57 stays at r- (printed 0.0172)", A["remark2_final_from_0.57"][1], A["remark2_r_minus"], 1e-3)
-    check("Remark 2: stage 1 from 0 stays at r- (printed 0.0172)", A["remark2_final_from_0.00"][1], A["remark2_r_minus"], 1e-3)
-    check("Prop 8(ii): T / prediction at delta=1e-6 (printed 0.99)", A["passage_time"][2]["ratio"], 0.99, 5e-3)
-    check("Prop 8(ii): T - prediction bounded, delta=1e-4 vs 1e-6 (printed O(1))", A["passage_time"][0]["excess_time"] - A["passage_time"][2]["excess_time"], 0.0, 2.0)
-    check("Prop 9: exact two-stage inversion recovers a (printed 0.15000000000001)", A["two_stage_recovered_a"], 0.15, 1e-9)
-    check("Prop 9: sensitivity of a to +1% in r2 (printed 5.8%)", 100 * A["two_stage_sens_r2_1pct_a"], 5.8, 0.1)
-    check("Prop 9: sensitivity of kappa to +1% in r2 (printed 6.9%)", 100 * A["two_stage_sens_r2_1pct_kappa"], 6.9, 0.1)
-    check("Prop 9: sensitivity of a to +1% in r1 (printed -8.8%)", 100 * A["two_stage_sens_r1_1pct_a"], -8.8, 0.1)
-    check("Prop 9: sensitivity of kappa to +1% in r1 (printed -9.7%)", 100 * A["two_stage_sens_r1_1pct_kappa"], -9.7, 0.1)
-    check("Prop 9: first-stage kappa for +1% in r1 (printed 0.8%)", 100 * A["first_stage_sens_r1_1pct_kappa"], 0.8, 0.05)
+    check("Remark 1: unstable rest point r+ at kappa=0.01 (printed 0.5828)", A["remark2_r_plus"], 0.5828, 5e-5)
+    check("Remark 1: stage 1 from 0.59 recovers (printed 1)", A["remark2_final_from_0.59"][1], 1.0, 1e-3)
+    check("Remark 1: stage 2 from 0.59 arrests below a (printed below 0.60)", float(A["remark2_final_from_0.59"][2] < A0), 1.0, 0)
+    check("Remark 1: stage 1 from 0.57 stays at r- (printed 0.0172)", A["remark2_final_from_0.57"][1], A["remark2_r_minus"], 1e-3)
+    check("Remark 1: stage 1 from 0 stays at r- (printed 0.0172)", A["remark2_final_from_0.00"][1], A["remark2_r_minus"], 1e-3)
+    check("Prop 7(ii): T / prediction at delta=1e-6 (printed 0.99)", A["passage_time"][2]["ratio"], 0.99, 5e-3)
+    check("Prop 7(ii): T - prediction bounded, delta=1e-4 vs 1e-6 (printed O(1))", A["passage_time"][0]["excess_time"] - A["passage_time"][2]["excess_time"], 0.0, 2.0)
+    check("Prop 8: exact two-stage inversion recovers a (printed 0.15000000000001)", A["two_stage_recovered_a"], 0.15, 1e-9)
+    check("Prop 8: sensitivity of a to +1% in r2 (printed 5.8%)", 100 * A["two_stage_sens_r2_1pct_a"], 5.8, 0.1)
+    check("Prop 8: sensitivity of kappa to +1% in r2 (printed 6.9%)", 100 * A["two_stage_sens_r2_1pct_kappa"], 6.9, 0.1)
+    check("Prop 8: sensitivity of a to +1% in r1 (printed -8.8%)", 100 * A["two_stage_sens_r1_1pct_a"], -8.8, 0.1)
+    check("Prop 8: sensitivity of kappa to +1% in r1 (printed -9.7%)", 100 * A["two_stage_sens_r1_1pct_kappa"], -9.7, 0.1)
+    check("Prop 8: first-stage kappa for +1% in r1 (printed 0.8%)", 100 * A["first_stage_sens_r1_1pct_kappa"], 0.8, 0.05)
     check("kappa_c at depleted evidence (a0^2/4)", R["branch"]["kappa_c_a0"], 0.090, 1e-12)
     check("propagation boundary, printed 0.09000 to five decimals", R["branch"]["propagation_boundary_a0"], 0.090, 2e-5)
     check("closed-form error r2 (printed 2.0%)", 100 * R["branch"]["closed_form_rel_error_r2"], 2.0, 0.15)
@@ -1958,7 +2091,7 @@ def self_check(R):
     check("spectrum discrepancy (printed 1.1e-16)", R["spectrum"]["max_abs_discrepancy"], 0.0, 5e-16)
     check("root independence of kappa (printed solver tolerance)", R["root_kappa"]["max_pointwise_root_difference"], 0.0, 1e-8)
     check("confinement: systems reaching threshold (printed 0)", R["confinement"]["reached_threshold"], 0, 0)
-    check("confinement: largest rise of running max (printed none)", min(R["confinement"]["largest_rise_of_running_max"], 0.0), 0.0, 1e-9)
+    check("confinement: largest rise of running max (printed none)", max(R["confinement"]["largest_rise_of_running_max"], 0.0), 0.0, 1e-9)
     check("heterogeneous thresholds: reached (printed 0)", R["confinement_het"]["reached_min_threshold"], 0, 0)
     check("additive complete graph, S=r (printed 0.100)", R["scope"]["additive_complete_lin_wc"], 0.100, 5e-6)
     check("additive complete graph, sigmoidal S (printed 0.060)", R["scope"]["additive_complete_sig_wc"], 0.060, 5e-6)
@@ -2080,6 +2213,57 @@ def self_check(R):
         Ts, fin, ts = oc["T"], oc["curves"][key], oc["T_star"][key]
         split = all((f < 0.5) == (T < ts) for T, f in zip(Ts, fin))
         check(f"Fig. 4b: outcome switches at T* for kappa_on = {key}", float(split), 1.0, 0)
+    b = R["branch_curves"]
+    check("Fig. 2a: closed form over exact at the smallest coupling, r3 (0.00133%)", b["percent_above"][0][3], 0.00133333, 1e-6)
+    V = R["v36"]; am = V["amplitude"]
+    for A in (0.25, 0.5):
+        check(f"prediction 1: collapsed downstream start, A={A}, r1 (printed 0.229)", am[f"r1(0)=0.0,A={A}"]["final"][1], 0.229, 5e-4)
+    check("prediction 1: r1(0)=0.5, A=0.25, r1 (0.229)", am["r1(0)=0.5,A=0.25"]["final"][1], 0.229, 5e-4)
+    check("prediction 1: r1(0)=0.5, A=0.50, r1 (1)", am["r1(0)=0.5,A=0.5"]["final"][1], 1.0, 1e-6)
+    L = V["lemma1"]
+    check("Lemma 1: field bound at 0.0901 (printed 7.0e-5)", L[0]["mu"], 7.0e-5, 5e-7)
+    check("Lemma 1: eta at 0.0901 (printed 7.8e-4)", L[0]["eta_max"], 7.8e-4, 5e-6)
+    check("Lemma 1: field bound at 0.20 (printed 0.047)", L[3]["mu"], 0.047, 1e-9)
+    check("Lemma 1: eta at 0.20 (printed 0.235)", L[3]["eta_max"], 0.235, 1e-9)
+    for row, printed, tol in zip(L, (627.0, 82.0, 29.0, 9.3), (0.5, 0.5, 0.5, 0.05)):
+        check(f"Lemma 1: crossing time at {row['kappa']} (printed {printed:g})", row["crossing_time"], printed, tol)
+    check("Lemma 1: crossing times inside the bound", float(all(r["crossing_time"] < r["bound"] for r in L)), 1.0, 0)
+    check("arrest depth is the first subcritical stage, all vectors", float(R["unequal"]["arrest_depth_matches_first_subcritical"]), 1.0, 0)
+    F = V["threshold_fall"]
+    check("Prop 9: target 0.15 on the low branch is reproduced", F[0]["low_root"], 0.15, 1e-9)
+    check("Prop 9: target 0.25 is not; low root (printed 0.20)", F[1]["low_root"], 0.20, 1e-9)
+    check("Prop 9: threshold fall for target 0.25 (printed to 0.45)", A0 - F[1]["fall"], 0.45, 1e-9)
+    check("full system at kappa=0.085: Q (printed 0.0150)", V["full_vs_fixed"]["full"][4], 0.0150, 5e-5)
+    check("full system at kappa=0.085: r1 (printed 0.2295)", V["full_vs_fixed"]["full"][1], 0.2295, 5e-5)
+    check("fixed threshold at kappa=0.085: r1 (printed 0.2293)", V["full_vs_fixed"]["fixed_r1"], 0.2293, 5e-5)
+    check("confined regime: Q after 5e10 (printed 1.5e-5)", V["confined"]["Q_end"], 1.5e-5, 5e-7)
+    check("confined regime: r1 after 5e10 (printed 0.0050)", V["confined"]["r1_end"], 0.0050, 5e-5)
+    check("confined regime: r1 at full evidence (printed 0.0238)", V["confined"]["r1_at_full_evidence"], 0.0238, 5e-5)
+    ex = [e for r in V["stagewise"] for e in r["excess"]]; gp = [p for r in V["stagewise"] for p in r["gap_percent"]]
+    check("stage-wise completion: fifteen completions", len(ex), 15, 0)
+    check("stage-wise completion: all above the running maximum", float(min(ex) > 0), 1.0, 0)
+    check("stage-wise completion: largest excess (printed 0.078)", max(ex), 0.078, 5e-4)
+    check("stage-wise completion: in chain order", float(min(gp) > 0), 1.0, 0)
+    check("stage-wise completion: largest interval, % of time elapsed (printed 0.54)", max(gp), 0.54, 5e-3)
+    for k_, v_ in V["root_boundary"].items():
+        check(f"root boundary with no input at kappa={k_}", v_, A0, 1e-9)
+    ad = V["additive_collapsed"]
+    check("additive chain from the collapsed corner, linear: stays at 0", max(ad["linear"]), 0.0, 1e-12)
+    check("additive chain from the collapsed corner, sigmoidal: later stages 1", min(ad["sigmoidal"][1:]), 1.0, 1e-6)
+    check("additive chain from the collapsed corner, sigmoidal: root 0", ad["sigmoidal"][0], 0.0, 1e-12)
+    ov = V["overlap"]
+    check("without Tibrewal 2010: slope (printed -0.05)", ov["Tibrewal 2010"]["slope"], -0.05, 5e-3)
+    check("without Tibrewal 2010: P (printed 0.71)", ov["Tibrewal 2010"]["p"], 0.71, 5e-3)
+    check("without Narayanaswamy 2012: slope (printed -0.04)", ov["Narayanaswamy 2012"]["slope"], -0.04, 5e-3)
+    check("without Narayanaswamy 2012: P (printed 0.76)", ov["Narayanaswamy 2012"]["p"], 0.76, 5e-3)
+    if R["noise_curves"]["runs"][0.008]["n_paths"] == 500:
+        check("Fig. S1b: paths escaped at sigma=0.008 (printed 481 of 500)", R["noise_curves"]["runs"][0.008]["n_escaped"], 481, 0)
+        check("Fig. S1b: paths escaped at sigma=0.002 (printed none)", R["noise_curves"]["runs"][0.002]["n_escaped"], 0, 0)
+    st = R["staircase"]["crossings"]
+    check("Fig. S2d: r1 crosses a1 (printed 0.31)", st[0]["cross_fraction"], 0.31, 5e-3)
+    check("Fig. S2d: r2 crosses a1 (printed 0.65)", st[1]["cross_fraction"], 0.65, 5e-3)
+    check("Fig. S2d: r1 from a1 to 0.9 (printed 3.3%)", 100 * (st[0]["reach09_fraction"] - st[0]["cross_fraction"]), 3.3, 0.05)
+    check("Fig. S2d: r2 from a1 to 0.9 (printed 3.3%)", 100 * (st[1]["reach09_fraction"] - st[1]["cross_fraction"]), 3.3, 0.05)
     n_ok = sum(c["ok"] for c in CHECKS)
     print(f"\n{n_ok}/{len(CHECKS)} checks passed")
     return n_ok == len(CHECKS)
@@ -2274,8 +2458,8 @@ def main():
     print("=== 10. noise on the branch ===");    R["noise"] = run_noise(quick=q)
     R["noise_curves"] = run_noise_curves(quick=q)
     print("=== 11. scope of confinement (Supplementary Note Confinement) ==="); R["scope"] = run_scope()
-    print("=== 12. collapse criterion (Proposition 6) ==="); R["collapse"] = run_collapse()
-    print("=== 13. v2 additions (Remark 2, Prop. 8(ii), Prop. 9) ==="); R["review_additions"] = run_review_additions()
+    print("=== 12. collapse criterion (not used in the manuscript) ==="); R["collapse"] = run_collapse()
+    print("=== 13. v2 additions (Remark 1, Prop. 7(ii), Prop. 8) ==="); R["review_additions"] = run_review_additions()
     print("=== 14. published aggregate data (Results, Fig. 3) ===")
     R["published"] = run_published_data(); P = R["published"]
     print("      %d studies, depth %.2f to %.2f, uncorrelated with dose (P = %.2f)"
@@ -2288,6 +2472,9 @@ def main():
     R["withdrawal_curves"] = run_withdrawal_curves()
     print("=== 16. matched-state coupling identification (Corollary 2) ===")
     R["coupling_identification"] = run_coupling_identification()
+
+    print("=== 17. computations added in v3.6.0 ===")
+    R["v36"] = run_v36_additions(q)
 
     ok = self_check(R)
 
