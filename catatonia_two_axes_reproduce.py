@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-catatonia_two_axes_reproduce.py  (v3.6.0)
+catatonia_two_axes_reproduce.py  (v3.7.2)
 
 Self-contained reproduction, figure and self-check script for
 
-    Where electroconvulsive therapy acts in catatonia: two sites of action
-    deduced from a model of ordered recovery
+    How recovery starts and spreads in bistable chains: implications for
+    electroconvulsive therapy in catatonia
     Hiroki Saito
 
 The script recomputes the numerical results of the manuscript, compares them with
-the values as printed (165 internal checks), carries the
-secondary analysis of published aggregate data, draws the four figures and two
+the values as printed (237 internal checks), carries the
+secondary analysis of published aggregate data, draws the four figures and three
 supplementary figures and writes their source data.  It has no inputs.
 
 Version history
@@ -83,7 +83,7 @@ Usage
 
 Outputs
 -------
-    Fig1.png ... Fig4.png, FigS1.png, FigS2.png   four figures and two supplementary
+    Fig1.png ... Fig4.png, FigS1.png ... FigS3.png   four figures and three supplementary
                                              figures (300 dpi; see --print-figures)
     two_axes_source_data.xlsx                one sheet per panel (supplementary source data)
     two_axes_results.json                    every computed quantity
@@ -133,6 +133,26 @@ v3.6.0 Corrections and additions (section 17, run_v36_additions).
     S2c changed.
     Propositions 7 to 10 of earlier versions are now 6 to 9 and Remark 2 is Remark 1,
     here and in the version notes above.
+v3.7.1 Correct family dispatch in Section 18. Cross all four families with
+    both coupling forms. Check successive sampled maxima in Sections 1 and 18.
+    Report finite-time DAG endpoints separately from exact convergence.
+v3.7.2 Section 18 also classifies every unit of the 120 acyclic graphs by the
+    criterion for exact recovery (Corollary 4: the unit and all of its
+    non-source ancestors carry total incoming weight above kappa_c) and checks
+    that every unit left unclassified by the local rules has a subcritical
+    ancestor.  Three checks added (237).  No figure or source-data value changes.
+v3.7.0 Section 18 added (run_structural_robustness, figS3): the results that the
+    manuscript proves for the cubic law are recomputed for three further bistable
+    kinetics (a skewed quartic, a rational Hill law and a continuous
+    piecewise-linear law), for chains of 2 to 16 stages, for directed acyclic
+    graphs of 5 to 12 units and for graphs of 3 to 30 units with mixed kinetics, a threshold per unit and linear or saturating
+    differences.  The critical coupling is the maximum over [0, a] of
+    -f(x)/(1 - x) (Proposition 10), which is a^2/4 for the cubic law.  Also
+    computed: the additive drive that lies outside the class, the ceiling under a
+    falling threshold, and the passage time through the fold (square-root law at
+    a smooth maximum, logarithmic at the kink of the piecewise-linear law).
+    Supplementary Fig. S3 and sheets FigS3a to FigS3d added.  No earlier
+    computation, figure, tolerance or check outcome changes.
 """
 
 from __future__ import annotations
@@ -196,6 +216,8 @@ def draw_weights(rng, n, family):
         W = np.tril(W, -1); W = W + W.T
     elif family == "general":
         np.fill_diagonal(W, 0.0)
+    else:
+        raise ValueError(f"Unknown network family: {family}")
     return W
 
 
@@ -208,7 +230,6 @@ def run_confinement(n_per_family=100, seed=20260814):
             n = int(rng.integers(3, 7))
             W = draw_weights(rng, n, fam)
             r0 = rng.uniform(0.0, A0 * 0.999, size=n)
-            M0 = r0.max()
 
             def f(t, r):
                 r = np.clip(r, 0.0, 1.0)
@@ -216,11 +237,13 @@ def run_confinement(n_per_family=100, seed=20260814):
 
             sol = solve_ivp(f, [0, 2000.0], r0, method="LSODA",
                             rtol=1e-9, atol=1e-12, dense_output=True)
+            if not sol.success:
+                raise RuntimeError(sol.message)
             traj = sol.sol(np.linspace(0, 2000.0, 4001))
             M = traj.max(axis=0)
             if M.max() >= A0:
                 reached += 1
-            max_rise = max(max_rise, M.max() - M0)
+            max_rise = max(max_rise, float(np.max(np.diff(M))))
     return dict(n_systems=4 * n_per_family, reached_threshold=reached,
                 largest_rise_of_running_max=float(max_rise))
 
@@ -1105,6 +1128,297 @@ def run_v36_additions(quick=False):
     return out
 
 
+# ----------------------------------------------------------------------------
+# 18. Structural robustness (Proposition 10, Supplementary Note "Structural
+#     robustness", Supplementary Fig. S3)
+# ----------------------------------------------------------------------------
+# The cubic law g(r) = r(1 - r)(r - a) is one member of a class: any kinetics f
+# with f(0) = f(a) = f(1) = 0, f < 0 on (0, a) and f > 0 on (a, 1).  For that
+# class the critical coupling behind a recovered predecessor is
+#       kappa_c(f) = max over 0 <= x <= a of  -f(x) / (1 - x),
+# which is a^2/4 for the cubic.  Four kinetics are used, each with a closed form.
+QUARTIC_B = 3.0
+
+
+def kin_cubic(x, a):
+    return x * (1 - x) * (x - a)
+
+
+def kin_quartic(x, a):
+    """Skewed polynomial x(1 - x)(x - a)(1 + b x), b = 3."""
+    return x * (1 - x) * (x - a) * (1 + QUARTIC_B * x)
+
+
+def kin_hill(x, a):
+    """Rational (Hill, exponent 2): S(x) - x with S(x) = (1 + a) x^2 / (a + x^2)."""
+    return x * (1 - x) * (x - a) / (a + x * x)
+
+
+def kin_pwl(x, a):
+    """Continuous piecewise-linear law: -x, then x - a, then 1 - x."""
+    return np.maximum(-x, np.minimum(x - a, 1 - x))
+
+
+KINETICS = {"cubic": kin_cubic, "skewed quartic": kin_quartic,
+            "Hill": kin_hill, "piecewise linear": kin_pwl}
+
+
+def kappa_c_closed(name, a):
+    """Closed form of max over [0, a] of -f(x)/(1 - x), with its maximiser."""
+    if name == "cubic":
+        xs = a / 2
+        return a * a / 4, xs
+    if name == "skewed quartic":
+        b = QUARTIC_B
+        xs = ((2 * a * b - 2) + math.sqrt((2 * a * b - 2) ** 2 + 12 * a * b)) / (6 * b)
+        return xs * (a - xs) * (1 + b * xs), xs
+    if name == "Hill":
+        xs = math.sqrt(1 + a) - 1
+        return xs * (a - xs) / (a + xs * xs), xs
+    if name == "piecewise linear":
+        return a / (2 - a), a / 2
+    raise KeyError(name)
+
+
+def kappa_c_numeric(f, a, n=400001):
+    x = np.linspace(0.0, a, n)
+    h = -f(x, a) / (1 - x)
+    i = int(np.argmax(h))
+    return float(h[i]), float(x[i])
+
+
+def low_rest_point(f, a, kappa, xs):
+    """Smallest root of f(x) + kappa (1 - x) on [0, xs] (exists for kappa <= kappa_c)."""
+    F = lambda x: float(f(np.float64(x), a)) + kappa * (1 - x)
+    return brentq(F, 0.0, xs, xtol=1e-15, rtol=1e-14)
+
+
+def stage_final(f, a, kappa, x0=0.0, T=4e5):
+    """One stage behind a predecessor held at 1."""
+    rhs = lambda t, y: [float(f(np.float64(y[0]), a)) + kappa * (1 - y[0])]
+    sol = solve_ivp(rhs, [0, T], [x0], method="LSODA", rtol=1e-10, atol=1e-13)
+    return float(sol.y[0, -1])
+
+
+def general_chain_final(f, a, kappas, T=2e5):
+    """Root held at 1, stages 1..N started collapsed, coupling kappas[k-1] into stage k."""
+    kap = np.asarray(kappas, float)
+    def rhs(t, r):
+        prev = np.concatenate(([1.0], r[:-1]))
+        return f(r, a) + kap * (prev - r)
+    sol = solve_ivp(rhs, [0, T], np.zeros(len(kap)), method="LSODA", rtol=1e-10, atol=1e-13)
+    return sol.y[:, -1]
+
+
+def general_escape_time(f, a, kappa, T=1e9):
+    rhs = lambda t, y: [float(f(np.float64(y[0]), a)) + kappa * (1 - y[0])]
+    ev = lambda t, y: y[0] - a
+    ev.terminal = True; ev.direction = 1
+    sol = solve_ivp(rhs, [0, T], [0.0], method="LSODA", rtol=1e-11, atol=1e-14, events=ev)
+    return float(sol.t_events[0][0]) if len(sol.t_events[0]) else float("nan")
+
+
+def run_structural_robustness(quick=False, seed=20261223):
+    out = {"quartic_b": QUARTIC_B}
+    names = list(KINETICS)
+    # (a) critical coupling: closed form against the numerical maximum, at a1 and a0
+    out["kappa_c"] = {}
+    for nm in names:
+        f = KINETICS[nm]; row = {}
+        for a in (A1, A0):
+            kc, xs = kappa_c_closed(nm, a)
+            kn, xn = kappa_c_numeric(f, a)
+            row[f"{a}"] = dict(closed=kc, argmax=xs, numeric=kn, argmax_numeric=xn)
+        row["ratio_a0_over_a1"] = row[f"{A0}"]["closed"] / row[f"{A1}"]["closed"]
+        grid = np.linspace(A1, A0, 91)
+        kcs = [kappa_c_closed(nm, float(a))[0] for a in grid]
+        row["increasing_in_a"] = bool(np.all(np.diff(kcs) > 0))
+        out["kappa_c"][nm] = row
+        print("  %-17s kappa_c(a1) = %.6f  kappa_c(a0) = %.6f  ratio %.2f"
+              % (nm, row[f"{A1}"]["closed"], row[f"{A0}"]["closed"], row["ratio_a0_over_a1"]))
+    # shape curves for the figure
+    xg = np.linspace(0.0, A1, 301)
+    out["shape"] = dict(x=xg.tolist(),
+                        h={nm: (-KINETICS[nm](xg, A1) / (1 - xg)).tolist() for nm in names})
+    # (b) the stage behind a recovered predecessor: sweep of kappa / kappa_c
+    mults = np.round(np.concatenate([np.linspace(0.5, 0.95, 10), [0.98, 0.99, 1.01, 1.02],
+                                     np.linspace(1.05, 1.5, 10)]), 4)
+    out["sweep"] = dict(mult=mults.tolist(), final={}, low_root={})
+    for nm in names:
+        f = KINETICS[nm]; kc, xs = kappa_c_closed(nm, A1)
+        out["sweep"]["final"][nm] = [stage_final(f, A1, m * kc) for m in mults]
+        out["sweep"]["low_root"][nm] = [low_rest_point(f, A1, m * kc, xs) if m < 1 else float("nan")
+                                        for m in mults]
+    # (c) chains of N stages: all supercritical, and one subcritical stage at m
+    out["chains"] = {}
+    for nm in names:
+        f = KINETICS[nm]; kc, xs = kappa_c_closed(nm, A1)
+        rows = []
+        for N in ((2, 4, 16) if quick else (2, 4, 8, 16)):
+            m = N // 2 + 1
+            kap = np.full(N, 1.5 * kc)
+            full = general_chain_final(f, A1, kap)
+            kap[m - 1] = 0.8 * kc
+            part = general_chain_final(f, A1, kap)
+            rows.append(dict(N=N, m=m, all_supercritical_min=float(full.min()),
+                             before_min=float(part[:m - 1].min()),
+                             at_m=float(part[m - 1]),
+                             bound=low_rest_point(f, A1, 0.8 * kc, xs),
+                             after_max=float(part[m:].max()) if m < N else float("nan"),
+                             profile=part.tolist()))
+        out["chains"][nm] = rows
+    # (d) confinement: mixed kinetics, a threshold per unit, two coupling forms
+    rng = np.random.default_rng(seed)
+    fams = ["chain", "symmetric", "reverse", "general"]
+    n_graphs = 60 if quick else 240
+    worst = 0.0; reached = 0; examples = []
+    design_counts = {fam: {"linear": 0, "saturating": 0} for fam in fams}
+    for i in range(n_graphs):
+        n = int(rng.integers(3, 31))
+        family = fams[i % 4]
+        W = draw_weights(rng, n, family)
+        if (np.any(np.diag(W)) or
+                (family == "chain" and np.any(W != np.diag(np.diag(W, -1), -1))) or
+                (family == "reverse" and np.any(np.tril(W))) or
+                (family == "symmetric" and not np.array_equal(W, W.T))):
+            raise ValueError(f"Unexpected weight matrix for {family}")
+        a_k = rng.uniform(0.2, 0.8, n)
+        kin = rng.integers(0, 4, n)
+        form = "linear" if (i // 4) % 2 == 0 else "saturating"
+        design_counts[family][form] += 1
+        y0 = rng.uniform(0.0, 0.999, n) * a_k.min()
+        def rhs(t, r, W=W, a_k=a_k, kin=kin, form=form):
+            d = np.empty_like(r)
+            for k in range(len(r)):
+                d[k] = float(list(KINETICS.values())[kin[k]](np.float64(r[k]), a_k[k]))
+            diff = r[None, :] - r[:, None]
+            if form == "saturating":
+                diff = np.tanh(3.0 * diff)
+            return d + (W * diff).sum(axis=1)
+        tt = np.concatenate(([0.0], np.geomspace(0.01, 400.0, 240)))
+        sol = solve_ivp(rhs, [0, 400.0], y0, method="LSODA", rtol=1e-10, atol=1e-13, t_eval=tt)
+        if not sol.success or sol.t.size != tt.size:
+            raise RuntimeError(sol.message)
+        M = sol.y.max(axis=0)
+        worst = max(worst, float(np.max(np.diff(M))))
+        reached += int(np.any(M >= a_k.min()))
+        if i < 8:
+            examples.append(dict(n=n, family=fams[i % 4], form=form, t=tt.tolist(),
+                                 max_over_min_a=(M / a_k.min()).tolist()))
+    if not quick and any(c != 30 for counts in design_counts.values() for c in counts.values()):
+        raise RuntimeError("Unbalanced structural robustness design")
+    out["confinement"] = dict(n_graphs=n_graphs, largest_rise=worst, n_reached=reached,
+                              design_counts=design_counts,
+                              examples=examples)
+    print("  confinement, mixed kinetics: %d graphs, %d reached the threshold, largest rise %.1e"
+          % (n_graphs, reached, worst))
+    # (d2) directed acyclic graphs: a unit all of whose predecessors recover follows
+    #      if and only if its total incoming weight exceeds kappa_c(f)
+    n_dags = 40 if quick else 120
+    tally = dict(n_dags=n_dags, recover_predicted=0, recover_observed=0,
+                 arrest_predicted=0, arrest_within_bound=0, undecided=0,
+                 undecided_near_one=0, undecided_above_threshold=0,
+                 undecided_directly_mixed=0, directly_mixed_near_one=0,
+                 all_supercritical=0, all_supercritical_near_one=0,
+                 undecided_with_subcritical_ancestor=0)
+    for i in range(n_dags):
+        nm = names[i % 4]; f = KINETICS[nm]; kc, xs = kappa_c_closed(nm, A1)
+        n = int(rng.integers(5, 13))
+        W = np.zeros((n, n))                      # W[k, j]: weight of edge j -> k, j < k
+        for k in range(1, n):
+            preds = rng.choice(k, size=int(rng.integers(1, min(k, 3) + 1)), replace=False)
+            tot = (0.8 if rng.random() < 0.3 else 1.5) * kc
+            share = rng.dirichlet(np.ones(len(preds)))
+            W[k, preds] = tot * share
+        def rhs(t, r, W=W, f=f):
+            full = np.concatenate(([1.0], r))
+            return f(r, A1) + (W[1:] * (full[None, :] - r[:, None])).sum(axis=1)
+        sol = solve_ivp(rhs, [0, 3e5], np.zeros(n - 1), method="LSODA", rtol=1e-10, atol=1e-13)
+        if not sol.success:
+            raise RuntimeError(sol.message)
+        fin = np.concatenate(([1.0], sol.y[:, -1]))
+        peak = np.concatenate(([1.0], sol.y.max(axis=1)))
+        state = {0: ("R", 1.0)}
+        clear = {0: True}      # Corollary 4: the unit and every non-source ancestor supercritical
+        for k in range(1, n):
+            preds = np.nonzero(W[k])[0]; tot = W[k].sum()
+            clear[k] = bool(tot > kc) and all(clear[j] for j in preds)
+            if clear[k]:
+                tally["all_supercritical"] += 1
+                tally["all_supercritical_near_one"] += int(fin[k] > 1 - 1e-6)
+            kinds = [state[j][0] for j in preds]
+            if tot <= kc:
+                state[k] = ("S", low_rest_point(f, A1, tot, xs))
+            elif all(q == "R" for q in kinds):
+                state[k] = ("R", 1.0)
+            elif all(q == "S" for q in kinds):
+                state[k] = ("S", max(state[j][1] for j in preds))
+            else:
+                state[k] = ("U", float("nan"))
+            kind, bound = state[k]
+            if kind == "R":
+                tally["recover_predicted"] += 1; tally["recover_observed"] += int(fin[k] > 1 - 1e-6)
+            elif kind == "S":
+                tally["arrest_predicted"] += 1
+                tally["arrest_within_bound"] += int(peak[k] <= bound + 1e-9)
+            else:
+                tally["undecided"] += 1
+                tally["undecided_with_subcritical_ancestor"] += int(not clear[k])
+                near_one = int(fin[k] > 1 - 1e-6)
+                tally["undecided_near_one"] += near_one
+                tally["undecided_above_threshold"] += int(fin[k] > A1)
+                if "R" in kinds and "S" in kinds:
+                    tally["undecided_directly_mixed"] += 1
+                    tally["directly_mixed_near_one"] += near_one
+    out["dags"] = tally
+    print("  directed acyclic graphs: %(n_dags)d graphs; recover %(recover_observed)d/%(recover_predicted)d, "
+          "arrest within bound %(arrest_within_bound)d/%(arrest_predicted)d, undecided %(undecided)d "
+          "(of which above threshold %(undecided_above_threshold)d, near 1 at endpoint %(undecided_near_one)d)" % tally)
+    # (e) outside the class: an additive drive converts a sub-threshold symmetric state
+    out["additive"] = {}
+    for nm in names:
+        f = KINETICS[nm]; x0 = 0.9 * A0; n = 4
+        w_star = -float(f(np.float64(x0), A0)) / ((n - 1) * x0)
+        fin = {}
+        for mult in (0.9, 1.1):
+            rhs = lambda t, r, w=mult * w_star: f(r, A0) + w * (r.sum() - r)
+            ev = lambda t, r: r.max() - 0.999
+            ev.terminal = True
+            sol = solve_ivp(rhs, [0, 5e4], np.full(n, x0), method="LSODA", rtol=1e-10,
+                            atol=1e-13, events=ev)
+            fin[f"{mult}"] = float(sol.y[:, -1].max())
+        out["additive"][nm] = dict(w_star=w_star, final_max=fin)
+    # (f) the ceiling of Theorem 4(ii) for a threshold that falls from a0 to a1
+    out["ceiling"] = {}
+    for nm in names:
+        f = KINETICS[nm]; kc, xs = kappa_c_closed(nm, A1)
+        km = 0.8 * kc; xi = low_rest_point(f, A1, km, xs)
+        worst_x = 0.0
+        for T_fall in (50.0, 500.0, 5000.0):
+            a_t = lambda t: A1 + (A0 - A1) * math.exp(-t / T_fall)
+            rhs = lambda t, y: [float(f(np.float64(y[0]), a_t(t))) + km * (1 - y[0])]
+            sol = solve_ivp(rhs, [0, 40 * T_fall + 2e4], [0.0], method="LSODA",
+                            rtol=1e-10, atol=1e-14)
+            worst_x = max(worst_x, float(sol.y[0].max()))
+        out["ceiling"][nm] = dict(kappa_m=km, xi=xi, max_reached=worst_x)
+    # (g) passage through the fold: square-root law at a smooth maximum,
+    #     logarithmic at the kink of the piecewise-linear law
+    deltas = np.array([1e-2, 1e-3, 1e-4] if quick else [1e-2, 3e-3, 1e-3, 3e-4, 1e-4, 3e-5])
+    out["escape"] = {}
+    for nm in names:
+        f = KINETICS[nm]; kc, xs = kappa_c_closed(nm, A1)
+        T = [general_escape_time(f, A1, kc * (1 + d)) for d in deltas]
+        row = dict(rel_excess=deltas.tolist(), T=T)
+        if nm == "piecewise linear":
+            sl = np.polyfit(np.log(1 / (kc * deltas)), T, 1)
+            row["log_slope"] = float(sl[0]); row["log_slope_predicted"] = 2 / (1 - kc * kc)
+        else:
+            sl = np.polyfit(np.log(deltas[-3:]), np.log(T[-3:]), 1)
+            row["exponent"] = float(sl[0])
+        out["escape"][nm] = row
+    return out
+
+
 def run_collapse():
     out = {}
     for a in (A0, A1):
@@ -1298,7 +1612,7 @@ def full_escape_time(kappa, Q0, eps, s=S_NARROW, T=5e7):
 
 
 def run_full_exponents(quick=False):
-    """Exponent fitted below 5% excess in the full system, evidence on and off
+    """Exponent fitted up to 5% excess in the full system, evidence on and off
     (Supplementary Fig. S2 inset, Supplementary Note Spectrum and escape)."""
     Q0s = (1.0, 0.99, 0.90, 0.70, 0.50, 0.0)
     ex = np.array([0.005, 0.01, 0.02, 0.05] if quick else
@@ -1485,8 +1799,7 @@ def fig1(R, path="Fig1.png"):
     ax.set_ylim(-0.02, 0.75); ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.62))
     c = R["confinement"]
     ax.text(0.97, 0.06, f"{c['reached_threshold']} of {c['n_systems']} runs reached "
-            r"$a_0$;" "\n" f"the maximum never rose "
-            f"({c['largest_rise_of_running_max']:.0e})",
+            r"$a_0$;" "\n" f"largest sampled rise: {max(0.0, c['largest_rise_of_running_max']):.0e}",
             transform=ax.transAxes, ha="right", fontsize=8, color=INK)
 
     # ---- c: pulse grid ------------------------------------------------------
@@ -1498,7 +1811,7 @@ def fig1(R, path="Fig1.png"):
                     marker="o" if cell["converted"] else "x",
                     color=BLUE if cell["converted"] else ORANGE,
                     ms=6 if cell["converted"] else 7, mew=1.8, ls="none")
-    ax.axvline(A0, color=INK, ls=":", lw=1.2)
+    ax.axvline(A0, ymax=0.89, color=INK, ls=":", lw=1.2)
     ax.text(A0 + 0.012, -0.5, r"$a_0 = 0.60$", ha="left", va="center", fontsize=8)
     ax.set_yticks(range(len(taus)))
     ax.set_yticklabels([rf"$\tau = {t:g}$" for t in taus])
@@ -1742,7 +2055,7 @@ def figS2(R, path="FigS2.png"):
         o = np.argsort(aa)
         axi.plot(np.array(aa)[o], np.array(yy)[o], marker=mk, ms=4, color=c,
                  lw=1.2, label=lab)
-    axi.set_title("exponent fitted below 5% excess", fontsize=7, pad=2)
+    axi.set_title("exponent fitted up to 5% excess", fontsize=7, pad=2)
     axi.set_xlabel(r"threshold  $a(Q_0)$", fontsize=7)
     axi.tick_params(labelsize=6)
     axi.legend(fontsize=6, loc="upper right", bbox_to_anchor=(1.0, 1.02),
@@ -1772,6 +2085,66 @@ def figS2(R, path="FigS2.png"):
     return path
 
 
+def figS3(R, path="FigS3.png"):
+    """Structural robustness (Proposition 10): four kinetics, one separation."""
+    S = R["structural"]; names = list(S["kappa_c"])
+    fig = plt.figure(figsize=(9.6, 6.6))
+    gs = fig.add_gridspec(2, 2, hspace=0.36, wspace=0.28,
+                          left=0.09, right=0.97, top=0.95, bottom=0.09)
+    marks = ["o", "s", "^", "D"]
+
+    ax = fig.add_subplot(gs[0, 0]); panel_label(ax, "a")
+    x = np.array(S["shape"]["x"])
+    for nm, (c, ls) in zip(names, SERIES):
+        h = np.array(S["shape"]["h"][nm])
+        ax.plot(x[1:-1], h[1:-1], color=c, ls=ls, label=nm)
+        k = S["kappa_c"][nm][f"{A1}"]
+        ax.plot([k["argmax"]], [k["closed"]], "o", color=c, ms=5, zorder=3)
+    ax.set_yscale("log"); ax.set_ylim(1e-4, 0.3)
+    ax.set_xlabel(r"level of the stage  $x$")
+    ax.set_ylabel(r"$-f(x)/(1-x)$")
+    ax.text(0.03, 0.93, r"$\kappa_c$ is the maximum (dots);  $a = a_1$",
+            transform=ax.transAxes, fontsize=8, color=MUTED)
+    ax.legend(loc="lower center", ncol=2, fontsize=8)
+
+    ax = fig.add_subplot(gs[0, 1]); panel_label(ax, "b")
+    m = np.array(S["sweep"]["mult"])
+    for nm, (c, ls), mk in zip(names, SERIES, marks):
+        ax.plot(m, S["sweep"]["final"][nm], marker=mk, ms=4, color=c, ls=ls, lw=1.0, label=nm)
+    ax.axvline(1.0, color=INK, ls=":", lw=1.2)
+    ax.set_xlabel(r"coupling relative to its critical value  $\kappa/\kappa_c(f)$")
+    ax.set_ylabel("final level of the stage")
+    ax.set_ylim(-0.04, 1.08)
+    ax.text(0.04, 0.50, "predecessor at 1,\ncollapsed start", transform=ax.transAxes,
+            fontsize=8, color=MUTED)
+
+    ax = fig.add_subplot(gs[1, 0]); panel_label(ax, "c")
+    for nm, (c, ls), mk in zip(names, SERIES, marks):
+        row = [r for r in S["chains"][nm] if r["N"] == 16][0]
+        ax.plot(range(1, 17), row["profile"], marker=mk, ms=4, color=c, ls=ls, lw=1.0, label=nm)
+    ax.axvline(9, color=INK, ls=":", lw=1.2)
+    ax.text(9.4, 0.72, r"$\kappa_9 = 0.8\,\kappa_c$" "\n" r"others $1.5\,\kappa_c$", fontsize=8)
+    ax.set_xlabel("stage"); ax.set_ylabel("final level")
+    ax.set_xticks([1, 4, 8, 9, 12, 16]); ax.set_ylim(-0.04, 1.08)
+    ax.legend(loc="center right", fontsize=8)
+
+    ax = fig.add_subplot(gs[1, 1]); panel_label(ax, "d")
+    for e in S["confinement"]["examples"]:
+        ax.plot(e["t"], e["max_over_min_a"], color=BLUE if e["form"] == "linear" else ORANGE,
+                ls="-" if e["form"] == "linear" else "--", lw=1.0)
+    ax.axhline(1.0, color=INK, ls=":", lw=1.2)
+    ax.plot([], [], color=BLUE, label="linear")
+    ax.plot([], [], color=ORANGE, ls="--", label="saturating")
+    ax.set_xscale("log"); ax.set_xlim(0.01, 400)
+    ax.set_xlabel("time"); ax.set_ylabel(r"$\max_k r_k\;/\;\min_k a_k$")
+    ax.set_ylim(-0.04, 1.12)
+    ax.text(0.03, 0.05, "mixed kinetics, a threshold per unit,\n3 to 30 units",
+            transform=ax.transAxes, fontsize=8, color=MUTED)
+    ax.legend(loc="center right", bbox_to_anchor=(1.0, 0.76), fontsize=8)
+    fig.savefig(path); plt.close(fig)
+    return path
+
+
 # ============================================================================
 # 13.  Secondary analysis of published aggregate data (Results, Fig. 3)
 # ----------------------------------------------------------------------------
@@ -1788,7 +2161,7 @@ BOT_T2 = [  # label, N, BFCRS pre, SD pre, BFCRS post, mean dose (mg)
     ("Seetharaman 2021 C1", 1, 18, None, 0, 8.0), ("Seetharaman 2021 C2", 1, 27, None, 4, 10.0),
     ("Seetharaman 2021 C3", 1, 32, None, 6, 10.0), ("Sharma 2017", 5, 16.3, 4.5, 0, 2.2),
     ("Suchandra 2021 2mg", 37, 12, None, 6, 2.0), ("Suchandra 2021 4mg", 20, 15, None, 7.5, 4.0),
-    ("Thamizh 2016 C2", 1, 12, None, 0, 8.0), ("Thamizh 2016 C4", 1, 9, None, 0, 8.0)]
+    ("Thamizh 2016 C2", 1, 12, None, 0, 10.0), ("Thamizh 2016 C4", 1, 9, None, 0, 8.0)]
 
 BOT_T1 = [  # study, N, highest daily lorazepam-equivalent dose, response %, remission %
     ("Aloysi 2011",4,6,100,0), ("Appiani 2023",22,2,27,None), ("Benazzi 1991",4,14,100,None),
@@ -1796,7 +2169,7 @@ BOT_T1 = [  # study, N, highest daily lorazepam-equivalent dose, response %, rem
     ("Bush 1996",21,8,76,52), ("Cottencin 2007",12,20,100,83), ("Dutt 2011",51,12,18,None),
     ("England 2011",25,16,96,28), ("Fricchione 1983",4,24,100,100), ("Hatta 2007",41,13.6,49,2),
     ("Huang 2005",14,7.2,100,None), ("Huang 2013",12,7.2,100,100), ("Hung and Huang 2006",7,7.2,100,100),
-    ("Jaimes-Albornoz 2013",7,10,71,43), ("Johnson 2022",3,14,0,0), ("Kritzinger 2001",9,2,67,None),
+    ("Jaimes-Albornoz 2013",7,10,71,43), ("Johnson 2022",3,14,0,0), ("Kritzinger 2001",9,2,67,0),
     ("Layek 2022",66,16,82,None), ("Lee 2000",24,16,79,67), ("Lin and Huang 2013",21,8.25,100,None),
     ("Lin 2016",30,8.25,84,79), ("Lin 2017",21,8.25,90,86), ("Martenyi 1989",4,6,100,None),
     ("Miles 2019",7,20,100,14), ("Mishra 2023",3,2,100,100), ("Nahar 2017",36,8,75,50),
@@ -2054,6 +2427,24 @@ def write_source_data(R, path="two_axes_source_data.xlsx"):
         sheet("Fig4b_Tstar", ["kappa_on", "T_star"], [(float(k), oc["T_star"][k]) for k in keys])
         cr = W["critical"]
         sheet("Fig4c", ["kappa_on", "T_star"], zip(cr["kappa_on"], cr["T_star"]))
+    S = R.get("structural")
+    if S:
+        names = list(S["kappa_c"])
+        sheet("FigS3a", ["x"] + [f"minus_f_over_1_minus_x_{nm}" for nm in names],
+              zip(S["shape"]["x"], *[S["shape"]["h"][nm] for nm in names]))
+        sheet("FigS3a_kappa_c", ["kinetics", "threshold_a", "kappa_c_closed_form",
+                                 "kappa_c_numerical_maximum", "maximiser"],
+              [(nm, float(a), v["closed"], v["numeric"], v["argmax"])
+               for nm in names for a, v in S["kappa_c"][nm].items() if isinstance(v, dict)])
+        sheet("FigS3b", ["kappa_over_kappa_c"] + [f"final_level_{nm}" for nm in names],
+              zip(S["sweep"]["mult"], *[S["sweep"]["final"][nm] for nm in names]))
+        prof = {nm: [r for r in S["chains"][nm] if r["N"] == 16][0]["profile"] for nm in names}
+        sheet("FigS3c", ["stage"] + [f"final_level_{nm}" for nm in names],
+              zip(range(1, 17), *[prof[nm] for nm in names]))
+        ex = S["confinement"]["examples"]
+        sheet("FigS3d", ["time"] + [f"max_over_min_a_{i + 1}_{e['family']}_{e['form']}_n{e['n']}"
+                                    for i, e in enumerate(ex)],
+              zip(ex[0]["t"], *[e["max_over_min_a"] for e in ex]))
     wb.save(path)
     return path
 # ----------------------------------------------------------------------------
@@ -2132,15 +2523,15 @@ def self_check(R):
               380.0, 15.0)
     check("local slope at the smallest excess (printed 0.501)",
           R["escape"]["local_slope_smallest"], 0.501, 0.01)
-    check("regression over the full range (printed 0.529)",
+    check("regression over the full range (reference 0.529)",
           R["escape"]["fit_full_range"], 0.529, 0.02)
-    check("regression below 5% excess (printed 0.509)",
+    check("regression up to 5% excess (reference 0.509)",
           R["escape"]["fit_below_5pct"], 0.509, 0.02)
     ctrl = R["escape"]["zero_evidence_rate_control"]
     lo = min(v["eps0_small"] for v in ctrl.values())
     hi = max(v["eps0_small"] for v in ctrl.values())
-    check("zero-rate control, smallest small-excess fit (printed 0.527)", lo, 0.527, 0.02)
-    check("zero-rate control, largest small-excess fit (printed 0.532)", hi, 0.532, 0.02)
+    check("zero-rate control, smallest small-excess fit (reference 0.527)", lo, 0.527, 0.02)
+    check("zero-rate control, largest small-excess fit (reference 0.532)", hi, 0.532, 0.02)
     # Of the 42 schedules one has a duty-weighted mean equal to kappa_c, where
     # the averaged criterion is undecided.  The counts are asserted exactly.
     M = R["modulation"]
@@ -2264,6 +2655,53 @@ def self_check(R):
     check("Fig. S2d: r2 crosses a1 (printed 0.65)", st[1]["cross_fraction"], 0.65, 5e-3)
     check("Fig. S2d: r1 from a1 to 0.9 (printed 3.3%)", 100 * (st[0]["reach09_fraction"] - st[0]["cross_fraction"]), 3.3, 0.05)
     check("Fig. S2d: r2 from a1 to 0.9 (printed 3.3%)", 100 * (st[1]["reach09_fraction"] - st[1]["cross_fraction"]), 3.3, 0.05)
+    S = R["structural"]
+    pr = {"cubic": (0.005625, 0.0900), "skewed quartic": (0.006948, 0.1797),
+          "Hill": (0.03619, 0.1325), "piecewise linear": (0.08108, 0.4286)}
+    for nm, (k1, k0) in pr.items():
+        K = S["kappa_c"][nm]
+        check(f"Prop 10: kappa_c at a1, {nm} (printed {k1:g})", K[f"{A1}"]["closed"], k1, 5e-6 if k1 < 0.01 else 5e-5)
+        check(f"Prop 10: kappa_c at a0, {nm} (printed {k0:g})", K[f"{A0}"]["closed"], k0, 5e-5)
+        check(f"Prop 10: closed form equals the numerical maximum, {nm}", max(abs(K[f"{a}"]["closed"] - K[f"{a}"]["numeric"]) for a in (A1, A0)), 0.0, 1e-9)
+        check(f"Prop 10: kappa_c increases with the threshold, {nm}", float(K["increasing_in_a"]), 1.0, 0)
+        sw = S["sweep"]; m = sw["mult"]; fin = sw["final"][nm]; low = sw["low_root"][nm]
+        check(f"Prop 10: below kappa_c the stage rests at the low rest point, {nm}", max(abs(f - l) for mm, f, l in zip(m, fin, low) if mm < 1), 0.0, 1e-6)
+        check(f"Prop 10: above kappa_c the stage recovers, {nm}", min(f for mm, f in zip(m, fin) if mm > 1), 1.0, 1e-6)
+        ch = S["chains"][nm]
+        check(f"Prop 10: every chain length recovers when all couplings exceed kappa_c, {nm}", min(r["all_supercritical_min"] for r in ch), 1.0, 1e-6)
+        check(f"Prop 10: stages before the subcritical one recover, {nm}", min(r["before_min"] for r in ch), 1.0, 1e-6)
+        check(f"Prop 10: the subcritical stage rests at its low rest point, {nm}", max(abs(r["at_m"] - r["bound"]) for r in ch), 0.0, 1e-6)
+        check(f"Prop 10: every later stage stays below it, {nm}", float(all(r["after_max"] <= r["bound"] for r in ch if r["after_max"] == r["after_max"])), 1.0, 0)
+        ad = S["additive"][nm]
+        check(f"outside the class: additive drive below w* leaves the chain failed, {nm}", ad["final_max"]["0.9"], 0.0, 1e-6)
+        check(f"outside the class: additive drive above w* converts it, {nm}", float(ad["final_max"]["1.1"] > 0.99), 1.0, 0)
+        ce = S["ceiling"][nm]
+        check(f"Prop 10: falling threshold does not carry the stage above its ceiling, {nm}", max(ce["max_reached"] - ce["xi"], 0.0), 0.0, 1e-9)
+    check("Prop 10: ratio kappa_c(a0)/kappa_c(a1), skewed quartic (printed 25.9)", S["kappa_c"]["skewed quartic"]["ratio_a0_over_a1"], 25.9, 0.05)
+    check("Prop 10: ratio, Hill (printed 3.66)", S["kappa_c"]["Hill"]["ratio_a0_over_a1"], 3.66, 5e-3)
+    check("Prop 10: ratio, piecewise linear (printed 5.29)", S["kappa_c"]["piecewise linear"]["ratio_a0_over_a1"], 5.29, 5e-3)
+    check("Prop 10: low rest point at 0.8 kappa_c, skewed quartic (printed 0.0474)", S["ceiling"]["skewed quartic"]["xi"], 0.0474, 5e-5)
+    check("Prop 10: low rest point at 0.8 kappa_c, Hill (printed 0.0398)", S["ceiling"]["Hill"]["xi"], 0.0398, 5e-5)
+    check("Prop 10: low rest point at 0.8 kappa_c, piecewise linear (printed 0.0609)", S["ceiling"]["piecewise linear"]["xi"], 0.0609, 5e-5)
+    cf = S["confinement"]
+    if cf["n_graphs"] == 240:
+        check("Prop 10: mixed-kinetics graphs integrated (printed 240)", cf["n_graphs"], 240, 0)
+    check("Prop 10: mixed-kinetics graphs reaching the smallest threshold (printed none)", cf["n_reached"], 0, 0)
+    check("Prop 10: largest rise of the running maximum, mixed kinetics", cf["largest_rise"], 0.0, 1e-9)
+    dg = S["dags"]
+    check("Prop 10: acyclic graphs, units predicted to recover that did", dg["recover_observed"], dg["recover_predicted"], 0)
+    check("Prop 10: acyclic graphs, units predicted to arrest that stayed within the bound", dg["arrest_within_bound"], dg["arrest_predicted"], 0)
+    if dg["n_dags"] == 120:
+        check("Prop 10: acyclic graphs integrated (printed 120)", dg["n_dags"], 120, 0)
+        check("Corollary 4: units whose own and ancestral weights are all supercritical (printed 373)", dg["all_supercritical"], 373, 0)
+    check("Corollary 4: all of these are within 1e-6 of 1 at the endpoint", dg["all_supercritical_near_one"], dg["all_supercritical"], 0)
+    check("Corollary 4: every unit left unclassified by the local rules has a subcritical ancestor", dg["undecided_with_subcritical_ancestor"], dg["undecided"], 0)
+    es = S["escape"]
+    if len(es["cubic"]["T"]) == 6:
+        for nm in ("cubic", "skewed quartic", "Hill"):
+            check(f"Prop 10: escape exponent at a smooth maximum, {nm} (printed -0.50)", es[nm]["exponent"], -0.50, 0.01)
+        check("Prop 10: logarithmic passage at the kink, slope (printed 2.01)", es["piecewise linear"]["log_slope"], es["piecewise linear"]["log_slope_predicted"], 0.01)
+        check("Prop 10: predicted logarithmic slope 2/(1 - kappa_c^2) (printed 2.01)", es["piecewise linear"]["log_slope_predicted"], 2.01, 5e-3)
     n_ok = sum(c["ok"] for c in CHECKS)
     print(f"\n{n_ok}/{len(CHECKS)} checks passed")
     return n_ok == len(CHECKS)
@@ -2318,7 +2756,7 @@ def _flatten_alpha(fig):
 
 def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
                         formats=("eps", "tiff", "png")):
-    """Redraw Fig1 ... Fig4, FigS1 and FigS2 in print formats (EPS with embedded fonts, TIFF, PNG).
+    """Redraw Fig1 ... Fig4 and FigS1 ... FigS3 in print formats (EPS with embedded fonts, TIFF, PNG).
 
     The figure functions above are reused unchanged.  Only the figure size, the
     lettering and the output format are set here: each figure is drawn at its
@@ -2372,11 +2810,15 @@ def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
                         axis.set_major_locator(mticker.FixedLocator(ticks))
                         axis.set_major_formatter(mticker.FuncFormatter(lambda v, _: f"{v:g}"))
                     axis.set_minor_formatter(mticker.NullFormatter())
+        if a and str(a[0]).lower().endswith(".png"):
+            k["dpi"] = 300
+        elif a and str(a[0]).lower().endswith((".tiff", ".tif")):
+            k.setdefault("pil_kwargs", {"compression": "tiff_lzw"})
         return _savefig(self, *a, **k)
     matplotlib.figure.Figure.savefig = savefig
 
     try:
-        for k, fn in (("1", fig1), ("2", fig2), ("3", fig3), ("4", fig4), ("S1", figS1), ("S2", figS2)):
+        for k, fn in (("1", fig1), ("2", fig2), ("3", fig3), ("4", fig4), ("S1", figS1), ("S2", figS2), ("S3", figS3)):
             for ext in formats:
                 fn(R, path=f"Fig{k}.{ext}")
                 plt.close("all")
@@ -2397,7 +2839,7 @@ def write_print_figures(R, width_mm=174.0, dpi=600, font="Liberation Sans",
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Reproduce every reported value, Figs. 1-4, Supplementary Figs. S1-S2 and the source data.")
+        description="Reproduce every reported value, Figs. 1-4, Supplementary Figs. S1-S3 and the source data.")
     ap.add_argument("--quick", action="store_true",
                     help="reduced sample sizes; the structure of every run is unchanged")
     ap.add_argument("--no-figures", action="store_true",
@@ -2405,7 +2847,7 @@ def main():
     ap.add_argument("--figures-only", action="store_true",
                     help="redraw the figures from an existing two_axes_results.json")
     ap.add_argument("--print-figures", action="store_true",
-                    help="write Fig1-Fig4, FigS1, FigS2 in print formats from an existing two_axes_results.json")
+                    help="write Fig1-Fig4 and FigS1-FigS3 in print formats from an existing two_axes_results.json")
     ap.add_argument("--width-mm", type=float, default=174.0,
                     help="printed width for --print-figures (default 174)")
     ap.add_argument("--dpi", type=int, default=600,
@@ -2428,7 +2870,7 @@ def main():
     if args.figures_only:
         with open("two_axes_results.json") as fh:
             R = json.load(fh)
-        for fn in (fig1, fig2, fig3, fig4, figS1, figS2):
+        for fn in (fig1, fig2, fig3, fig4, figS1, figS2, figS3):
             print("wrote", fn(R))
         print("wrote", write_source_data(R))
         return 0
@@ -2476,11 +2918,14 @@ def main():
     print("=== 17. computations added in v3.6.0 ===")
     R["v36"] = run_v36_additions(q)
 
+    print("=== 18. structural robustness (Proposition 10, Supplementary Note Structural robustness) ===")
+    R["structural"] = run_structural_robustness(q)
+
     ok = self_check(R)
 
     if not args.no_figures:
         print("\n=== figures and source data ===")
-        for fn in (fig1, fig2, fig3, fig4, figS1, figS2):
+        for fn in (fig1, fig2, fig3, fig4, figS1, figS2, figS3):
             print("  wrote", fn(R))
         print("  wrote", write_source_data(R))
 

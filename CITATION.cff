@@ -1,13 +1,13 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite it as below."
-title: "catatonia-two-axes: reproduction code for 'Where electroconvulsive therapy acts in catatonia: two sites of action deduced from a model of ordered recovery'"
+title: "catatonia-two-axes: reproduction code for 'How recovery starts and spreads in bistable chains: implications for electroconvulsive therapy in catatonia'"
 authors:
   - family-names: Saito
     given-names: Hiroki
     orcid: "https://orcid.org/0000-0002-4964-8559"
     affiliation: "Department of Neuropsychiatry, Graduate School of Medicine, Nippon Medical School; Onda-daini Hospital"
-version: "3.6.0"
-date-released: "2026-12-22"
+version: "3.7.2"
+date-released: "2026-12-23"
 license: MIT
 repository-code: "https://github.com/entrance4-png/catatonia-two-axes"
 doi: "10.5281/zenodo.21880298"
